@@ -20,6 +20,25 @@ This project is not affiliated with dbdiagram.io or Holistics.
 
 Both modes have the same controls: a list of saved diagrams, New, Delete, Save SVG and Save PNG.
 
+## Sample schemas
+
+The diagram list has two groups, **My schemas** and **Samples**.
+
+- **Samples** are the example diagrams in the `sample_schemas` folder. They are read-only templates, and you cannot delete or overwrite them.
+- **My schemas** holds the diagrams that you create with New or Import.
+
+When you change a sample, the app saves your version as a new entry under My schemas. The sample stays as it was.
+
+To add a sample of your own, export a diagram, put the `.json` file in `sample_schemas`, and run:
+
+```sh
+node sample_schemas/build.js
+```
+
+This command rebuilds `sample_schemas/samples.js`, which is the file the page loads. A page opened from disk cannot read `.json` files directly, so the samples must reach it as a script.
+
+The Claude artifact shows the Samples group only if `sample_schemas/samples.js` is published with the page.
+
 ## Move diagrams between copies
 
 Saved diagrams belong to one copy of the app. To move a diagram to another browser, another computer or another Claude account:
@@ -58,7 +77,7 @@ Run the parser test with Node:
 node check.js
 ```
 
-The test parses the sample schema and a harder schema, checks the line numbers of three syntax errors, checks the import reader, and checks that the `app` script has no syntax error. It does not test the user interface.
+The test parses the sample schema and a harder schema, checks the line numbers of three syntax errors, checks the import reader, checks that every sample parses and that `samples.js` is up to date, and checks that the `app` script has no syntax error. It does not test the user interface.
 
 ## Status
 

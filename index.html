@@ -66,7 +66,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   <select id="list" aria-label="Open a saved diagram" hidden></select>
   <input id="name" aria-label="Diagram name" maxlength="80" autocomplete="off">
   <button id="new" type="button">New</button>
-  <button id="sample" type="button" title="Open the sample library schema as a new diagram">Sample</button>
   <button id="imp" type="button" title="Open an exported diagram file or a DBML text file">Import</button>
   <input id="impFile" type="file" accept=".json,.dbml,.txt,application/json,text/plain" hidden>
   <button id="del" type="button" hidden>Delete</button>
@@ -293,6 +292,7 @@ function readImport(text, filename){
   return {name:(typeof j.name==='string'&&j.name.trim().slice(0,80))||base,dbml:j.dbml,pos};
 }
 </script>
+<script src="sample_schemas/samples.js"></script>
 <script id="app">
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -300,7 +300,10 @@ const HEAD=34, ROW=28, PAD=12, CW=7.25, MONO='IBM Plex Mono, ui-monospace, Menlo
 const svg=$('svg'), src=$('src');
 
 const newId=()=>'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-let doc={id:newId(),name:'Sample: library loans',dbml:SAMPLE,pos:{}};
+// Read-only templates from sample_schemas/samples.js. The first change to one continues as the user's own copy (see touch()).
+const samples=(Array.isArray(window.SAMPLE_SCHEMAS)?window.SAMPLE_SCHEMAS:[]).map((s,i)=>{
+  let d=null; try{d=readImport(JSON.stringify(s),'')}catch(e){} return d&&Object.assign(d,{id:'sample_'+i,sample:true})}).filter(Boolean);
+let doc={id:newId(),name:'library loans',dbml:SAMPLE,pos:{}};   // fallback when samples.js is not present
 let model={tables:[],refs:[]}, byKey={}, view={tx:40,ty:40,k:1}, C={};
 let pristine=true;                       // true until the viewer edits or a draft/saved diagram is opened
 
@@ -452,6 +455,7 @@ function saveFile(ext,data){
 }
 function draftSave(){ try{localStorage.setItem('draft',JSON.stringify(doc))}catch(e){} }
 function touch(){
+  if(doc.sample){doc.id=newId(); delete doc.sample}   // first change to a sample: continue as the user's own copy
   pristine=false; dirty=true; draftSave(); renderList();
   if(!db) return;
   setStatus('Unsaved changes'); clearTimeout(saveTimer); saveTimer=setTimeout(flush,1500);
@@ -466,16 +470,23 @@ function flush(){
       c==='invalid_argument'?'This diagram could not be saved. You may have view-only access.':'Save failed. Your draft is kept in this browser.') });
 }
 function renderList(){
-  const sel=$('list'); sel.hidden=!db; $('del').hidden=!db; if(!db) return;
-  const items=saved.slice(); if(!items.some(d=>d.id===doc.id)) items.unshift({id:doc.id,unsaved:true});
+  const sel=$('list'); sel.hidden=!db&&!samples.length; $('del').hidden=!db||!!doc.sample;
+  const mine=db?saved.slice():[]; if(!doc.sample&&!mine.some(d=>d.id===doc.id)) mine.unshift({id:doc.id,unsaved:true});
   sel.textContent='';
-  items.forEach(d=>{const o=document.createElement('option'); o.value=d.id;
-    o.textContent=(d.id===doc.id?doc.name:d.name||'Untitled diagram')+(d.unsaved?' (not saved yet)':''); sel.appendChild(o)});
+  const group=(label,items,none)=>{
+    if(!items.length&&!none) return;
+    const g=document.createElement('optgroup'); g.label=label; sel.appendChild(g);
+    const add=(value,text,off)=>{const o=document.createElement('option'); o.value=value; o.textContent=text; o.disabled=!!off; g.appendChild(o)};
+    if(!items.length) add('',none,true);
+    items.forEach(d=>add(d.id,(d.id===doc.id?doc.name:d.name||'Untitled diagram')+(d.unsaved&&db?' (not saved yet)':'')));
+  };
+  group('My schemas',mine,'None yet. Press New, or edit a sample.'); group('Samples',samples);
   sel.value=doc.id;
 }
 function openDoc(d){
   flush(); pristine=false;
   doc={id:d.id,name:d.name||'Untitled diagram',dbml:d.dbml||'',pos:JSON.parse(JSON.stringify(d.pos||{}))};
+  if(d.sample) doc.sample=true;
   src.value=doc.dbml; $('name').value=doc.name; model={tables:[],refs:[]}; byKey={};
   reparse(); fit(); draftSave(); renderList();
 }
@@ -523,9 +534,8 @@ function exportPNG(){
 let parseTimer=null;
 src.addEventListener('input',()=>{doc.dbml=src.value; touch(); clearTimeout(parseTimer); parseTimer=setTimeout(reparse,200)});
 $('name').addEventListener('input',()=>{doc.name=$('name').value.trim()||'Untitled diagram'; touch()});
-$('list').addEventListener('change',()=>{const d=saved.find(x=>x.id===$('list').value); if(d) openDoc(d)});
+$('list').addEventListener('change',()=>{const v=$('list').value, d=saved.find(x=>x.id===v)||samples.find(x=>x.id===v); if(d) openDoc(d)});
 $('new').onclick=()=>{openDoc({id:newId(),name:'Untitled diagram',dbml:'Table example {\n  id int [pk]\n  name varchar\n}\n',pos:{}}); src.focus()};
-$('sample').onclick=()=>{openDoc({id:newId(),name:'Sample: library loans',dbml:SAMPLE,pos:{}}); touch()};   // touch() saves it, so New cannot lose it
 $('imp').onclick=()=>$('impFile').click();
 $('impFile').addEventListener('change',async()=>{
   const f=$('impFile').files[0]; $('impFile').value=''; if(!f) return;
@@ -543,15 +553,16 @@ $('del').onclick=()=>{
   clearTimeout(saveTimer); dirty=false; const id=doc.id;
   if(db) chain=chain.then(()=>col.doc(id).delete()).then(()=>setStatus('Deleted'),()=>setStatus('Delete failed.'));
   const rest=saved.filter(d=>d.id!==id); saved=rest;
-  openDoc(rest[0]||{id:newId(),name:'Untitled diagram',dbml:'',pos:{}});
+  openDoc(rest[0]||samples[0]||{id:newId(),name:'Untitled diagram',dbml:'',pos:{}});
 };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',render);
 new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
 /* ---------- start ---------- */
-try{const d=JSON.parse(localStorage.getItem('draft')||'null'); if(d&&d.id&&typeof d.dbml==='string'){doc={id:d.id,name:d.name||'Untitled diagram',dbml:d.dbml,pos:d.pos||{}}; pristine=false}}catch(e){}
+try{const d=JSON.parse(localStorage.getItem('draft')||'null'); if(d&&d.id&&typeof d.dbml==='string'){doc={id:d.id,name:d.name||'Untitled diagram',dbml:d.dbml,pos:d.pos||{}}; if(d.sample) doc.sample=true; pristine=false}}catch(e){}
+if(pristine&&samples[0]){const s=samples[0]; doc={id:s.id,name:s.name,dbml:s.dbml,pos:JSON.parse(JSON.stringify(s.pos)),sample:true}}
 src.value=doc.dbml; $('name').value=doc.name;
-reparse(); requestAnimationFrame(fit);
+reparse(); renderList(); requestAnimationFrame(fit);
 initStore();
 </script>
 </body>

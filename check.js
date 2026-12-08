@@ -32,7 +32,15 @@ assert.deepStrictEqual(x.tables[0].cols, [{ name: "id", type: "int[]", pk: true 
 assert.strictEqual(x.tables[1].cols[0].type, "decimal(10,2)");
 assert.deepStrictEqual(x.refs, [{ a: { t: "o", c: 0 }, b: { t: "U s", c: 0 }, op: "<>" }]);
 
-const lineOf = s => { try { parse(s); } catch (e) { return e.line; } };
+// Samples: the bundle that index.html loads matches the .json files, and every sample parses.
+const fs = require("fs"), dir = __dirname + "/sample_schemas/";
+require("child_process").execFileSync(process.execPath, [dir + "build.js", "--check"], { stdio: "inherit" });
+for (const f of fs.readdirSync(dir).filter(f => f.endsWith(".json"))) {
+  const d = readImport(fs.readFileSync(dir + f, "utf8"), f);
+  assert.ok(d && parse(d.dbml).tables.length > 0, f);
+}
+
+const lineOf =s => { try { parse(s); } catch (e) { return e.line; } };
 assert.strictEqual(lineOf("Table a {\n id\n}"), 2);
 assert.strictEqual(lineOf("Table a { id int }\nRef: a.id > b.id"), 2);
 assert.strictEqual(lineOf("Tabel a {}"), 1);
