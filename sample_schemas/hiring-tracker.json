@@ -1,0 +1,56 @@
+{
+  "app": "schema-sketch",
+  "version": 1,
+  "name": "hiring tracker",
+  "dbml": "Table companies {\n  id int [pk, increment]\n  name varchar [not null]\n}\n\nTable jobs {\n  id int [pk, increment]\n  company_id int [not null, ref: > companies.id]\n  title varchar [not null]\n  hiring_manager_name varchar [not null]\n}\n\nTable candidates {\n  id int [pk, increment]\n  company_id int [not null, ref: > companies.id]\n  email varchar [not null]\n  name varchar [not null]\n}\n// unique on (company_id, email)\n\nTable applications {\n  id int [pk, increment]\n  company_id int [not null, ref: > companies.id]\n  candidate_id int [not null, ref: > candidates.id]\n  job_id int [not null, ref: > jobs.id]\n  applied_at timestamp\n  rejected_reason_id varchar [ref: > rejected_reasons.id]\n  rejected_at timestamp\n }\n// unique on (candidate_id, job_id) where rejected_at is null\n\nTable rejected_reasons {\n  id int [pk, increment]\n  company_id int [not null, ref: > companies.id]\n  reason varchar [not null]\n  retired_at timestamp\n}\n// unique on (company_id, reason)\n\nTable applications_history {\n  id int [pk, increment]\n  application_id int [not null, ref: > applications.id]\n  candidate_id int [not null, ref: > candidates.id]\n  job_id int [not null, ref: > jobs.id]\n  status application_status [not null]\n  start_at timestamp [not null]\n  end_at timestamp\n}\n// unique on (application_id) where end_at is null\n// unique on (candidate_id, job_id) where end_at is null\n\nEnum application_status {\n  applied\n  phone_screen\n  onsite\n  offer \n  hired\n  rejected\n}\n\nTable interviews {\n  id int [pk, increment]\n  application_history_id int [not null, ref: > applications_history.id]\n  scheduled_at timestamp [not null]\n}\n// unique on (application_history_id, scheduled_at)\n\nTable interviewers {\n  interviews_id int [not null, ref: > interviews.id]\n  interviewer_id int [not null, regf: > employees.id]\n  rating int\n  notes int\n}\n// unique on (interviews_id, interviewer_id)\n\nTable employees {\n  id int [pk, increment]\n  company_id int [not null, ref: > companies.id]\n  name varchar\n  email varchar [not null]\n}\n// unique on (company_id, email)\n\n\nTable offers {\n  id int [pk, increment]\n  application_id int [not null, ref: > applications.id]\n  salary int [not null]\n  offered_at timestamp [not null]\n  rescinded_at timestamp\n}\n// unique on (application_id) where rescinded_at is null",
+  "pos": {
+    "application_status": {
+      "x": 0,
+      "y": 552
+    },
+    "applications": {
+      "x": 649,
+      "y": 370
+    },
+    "applications_history": {
+      "x": 993,
+      "y": 0
+    },
+    "candidates": {
+      "x": 345,
+      "y": 394
+    },
+    "companies": {
+      "x": 21,
+      "y": 422
+    },
+    "employees": {
+      "x": 345,
+      "y": 580
+    },
+    "example": {
+      "x": 0,
+      "y": 0
+    },
+    "interviewers": {
+      "x": 1746,
+      "y": 42
+    },
+    "interviews": {
+      "x": 1373,
+      "y": 56
+    },
+    "jobs": {
+      "x": 312,
+      "y": 22
+    },
+    "offers": {
+      "x": 1026,
+      "y": 436
+    },
+    "rejected_reasons": {
+      "x": 338,
+      "y": 208
+    }
+  }
+}

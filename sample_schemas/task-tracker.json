@@ -1,0 +1,76 @@
+{
+  "app": "schema-sketch",
+  "version": 1,
+  "name": "task tracker",
+  "dbml": "Table workspaces {\n  id int [pk, increment]\n  name varchar [not null]\n}\n\nTable members {\n  id int [pk, increment]\n  workspace_id int [not null, ref: > workspaces.id]\n  email varchar [not null]\n  name varchar [not null]\n  deactivated_at timestamp\n}\n// unique on (workspace_id, email)\n\nTable projects {\n  id int [pk, increment]\n  workspace_id int [not null, ref: > workspaces.id]\n  name varchar [not null]\n}\n\nTable tasks {\n  id int [pk, increment]\n  project_id int [not null, ref: > projects.id]\n  title varchar [not null]\n  description text\n  assignee_id int [ref: > members.id]\n  status varchar [not null]\n  sprint_id int [ref: > sprints.id]\n}\n\nTable subtasks {\n  id int [pk, increment]\n  task_id int [not null, ref: > tasks.id]\n  title varchar [not null]\n  description text\n  assignee_id int [ref: > members.id]\n  status varchar [not null]\n}\n\nTable labels {\n  id int [pk, increment]\n  workspace_id int [not null, ref: > workspaces.id]\n  name varchar [not null]\n}\n// unique on (workspace_id, name)\n\nTable task_labels {\n  task_id int [not null, ref: > tasks.id]\n  subtask_id int [ref: > subtasks.id]\n  label_id int [not null, ref: > labels.id]\n}\n// unique on (task_id, subtask_id, label_id)\n\nTable sprints {\n  id int [pk, increment]\n  name varchar [not null]\n  project_id int [not null, ref: > projects.id]\n  planned_start_at timestamp [not null]\n  planned_end_at timestamp [not null]\n  actual_start_at timestamp\n  actual_end_at timestamp\n}\n// unique on (project_id) where actual_end_at is null\n\nTable task_status {\n  id int [pk, increment]\n  task_id int [not null, ref: > tasks.id]\n  status t_status [not null]\n  status_set_by_id int [not null, ref: > members.id]\n  start_at timestamp [not null]\n  end_at timestamp\n}\n// unique on (task_id) where end_at is null\n\nEnum t_status {\n  to_do\n  in_progress\n  in_review\n  done\n}\n\nTable task_comments {\n  id int [pk, increment]\n  task_id int [not null, ref: > tasks.id]\n  member_id int [not null, ref: > members.id]\n  comment varchar [not null]\n  commented_at timestamp [not null]\n}\n\nTable task_notifications {\n  id int [pk, increment]\n  mentioned_member_id int [not null, ref: > members.id]\n  mentioned_in_comment_id int [not null, ref: > task_comments.id]\n  notification_at timestamp [not null]\n  read_at timestamp\n }\n// unique on (mentioned_member_id, mentioned_in_comment_id)\n",
+  "pos": {
+    "example": {
+      "x": 0,
+      "y": 0
+    },
+    "labels": {
+      "x": 1187,
+      "y": 0
+    },
+    "member_notification_reads": {
+      "x": 2845,
+      "y": 0
+    },
+    "members": {
+      "x": 564,
+      "y": 487
+    },
+    "projects": {
+      "x": 270,
+      "y": 795
+    },
+    "sprints": {
+      "x": 556,
+      "y": 171
+    },
+    "status": {
+      "x": 1545,
+      "y": 0
+    },
+    "subtasks": {
+      "x": 1191,
+      "y": 158
+    },
+    "t_status": {
+      "x": 0,
+      "y": 717
+    },
+    "task_comments": {
+      "x": 1180,
+      "y": 801
+    },
+    "task_labels": {
+      "x": 1550,
+      "y": 294
+    },
+    "task_notifications": {
+      "x": 1495,
+      "y": 859
+    },
+    "task_status": {
+      "x": 1165,
+      "y": 400
+    },
+    "tasks": {
+      "x": 886,
+      "y": 524
+    },
+    "taskstatus": {
+      "x": 2014,
+      "y": 0
+    },
+    "tstatus": {
+      "x": 2014,
+      "y": 0
+    },
+    "workspaces": {
+      "x": 0,
+      "y": 587
+    }
+  }
+}

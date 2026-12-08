@@ -1,0 +1,96 @@
+{
+  "app": "schema-sketch",
+  "version": 1,
+  "name": "salon booking",
+  "dbml": "Table salons {\n  id int [pk, increment]\n  name varchar [not null]\n}\n\nTable appointments {\n  id int [pk, increment]\n  salon_id int [not null, ref: > salons.id]\n  customer_id int [not null, ref: > customers.id]\n  service_id int [not null, ref: > services.id]\n  staff_id int [not null, ref: > staff.id]\n  starts_at timestamp [not null]\n  cancelled_at timestamp \n  status appointment_status default booked [not null]\n  duration_minutes int [not null]\n  price_cents int [not null]\n}\n// check constraint: cancelled_at only set when status=cancelled\n\nEnum appointment_status {\n  booked\n  cancelled\n  no_show\n}\n\nTable customers {\n  id int [pk, increment]\n  salon_id int [not null, ref: > salons.id]\n  name varchar [not null]\n  phone varchar [not null]\n}\n// unique on (salon_id, phone)\n\nTable services {\n  id int [pk, increment]\n  salon_id int [not null, ref: > salons.id]\n  name varchar [not null]\n  price_cents int [not null]\n  duration_minutes int [not null]\n}\n// unique on (salon_id, name)\n\nTable staff {\n  id int [pk, increment]\n  salon_id int [not null, ref: > salons.id]\n  name varchar [not null]\n}\n// unique on (salon_id, name)\n\nTable staff_services {\n  service_id int [not null, ref: > services.id]\n  staff_id int [not null, ref: > staff.id] \n}\n// unique on (service_id, staff_id)\n\nTable staff_schedule {\n  staff_id int [not null, ref: > staff.id]\n  day_of_week int [not null]\n  start_hour int [not null]\n  end_hour int [not null]\n}\n// unique on (staff_id, day_of_week, start_hour, end_hour)\n\nTable staff_time_off {\n  id int [pk, increment]\n  staff_id int [not null, ref: > staff.id]\n  start_at timestamp [not null]\n  end_at timestamp [not null]\n}\n\nTable waitlist {\n  id int [pk, increment]\n  salon_id int [not null, ref: > salons.id]\n  customer_id int [not null, ref: > customers.id]\n  staff_id int [not null, ref: > staff.id]\n  service_id int [not null, ref: > services.id]\n  date date [not null]\n  joined_at timestamp [not null]\n}\n// unique on (customer_id, staff_id, date)",
+  "pos": {
+    "appointment_cancelation_history": {
+      "x": 906,
+      "y": 0
+    },
+    "appointment_cancelationhistory": {
+      "x": 906,
+      "y": 0
+    },
+    "appointment_cancellation_history": {
+      "x": 991,
+      "y": 124
+    },
+    "appointment_history": {
+      "x": 946,
+      "y": 69
+    },
+    "appointment_status": {
+      "x": 0,
+      "y": 430
+    },
+    "appointments": {
+      "x": 627,
+      "y": 0
+    },
+    "appointmentstatus": {
+      "x": 962,
+      "y": 0
+    },
+    "appointstatus": {
+      "x": 962,
+      "y": 0
+    },
+    "ca": {
+      "x": 1255,
+      "y": 0
+    },
+    "can": {
+      "x": 1255,
+      "y": 0
+    },
+    "cancelled": {
+      "x": 1255,
+      "y": 0
+    },
+    "cancelled_reason": {
+      "x": 0,
+      "y": 394
+    },
+    "customers": {
+      "x": 335,
+      "y": 116
+    },
+    "example": {
+      "x": 0,
+      "y": 0
+    },
+    "salons": {
+      "x": 21,
+      "y": 300
+    },
+    "services": {
+      "x": 312,
+      "y": 421
+    },
+    "staff": {
+      "x": 335,
+      "y": 679
+    },
+    "staff_schedule": {
+      "x": 744,
+      "y": 754
+    },
+    "staff_services": {
+      "x": 744,
+      "y": 624
+    },
+    "staff_time_off": {
+      "x": 743,
+      "y": 940
+    },
+    "status": {
+      "x": 818,
+      "y": 286
+    },
+    "waitlist": {
+      "x": 733,
+      "y": 354
+    }
+  }
+}

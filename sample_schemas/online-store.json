@@ -1,0 +1,88 @@
+{
+  "app": "schema-sketch",
+  "version": 1,
+  "name": "online store",
+  "dbml": "Table stores {\n  id int [pk, increment]\n  name varchar [not null]\n}\n\nTable products {\n  id int [pk, increment]\n  store_id int [not null, ref: > stores.id]\n  name varchar [not null]\n}\n\nTable product_variants {\n  id int [pk, increment]\n  product_id int [not null, ref: > products.id]\n  size varchar \n  color varchar \n  price_cents int [not null]\n  stock_count int [not null]\n}\n// unique on (product_id, size, color)\n// check constraint stock >= 0\n\nTable orders {\n  id int [pk, increment]\n  store_id int [not null, ref: > stores.id]\n  customer_id int [ref: > customers.id]\n  customer_email varchar\n  shipping_address varchar [not null]\n  placed_at timestamp [not null]\n  promo_code_id int [ref: > promo_codes.id]\n  promo_percent_off int\n}\n// unique on (customer_email, promo_code_id)\n\nTable order_items {\n  id int [pk, increment]\n  order_id int [not null, ref: > orders.id]\n  product_variant_id int [not null, ref: > product_variants.id]\n  quantity int [not null]\n  unit_price_cents int [not null]\n}\n\nTable customers {\n  id int [pk, increment]\n  store_id int [not null, ref: > stores.id]\n  email varchar [not null]\n  password_hash varchar [not null]\n}\n// unique on (store_id, email)\n\nTable shipping_addresses {\n  id int [pk, increment]\n  customer_id int [not null, ref: > customers.id]\n  address varchar [not null]\n}\n// unique on (customer_id, address)\n\nTable promo_codes {\n  id int [pk, increment]\n  store_id int [not null, ref: > stores.id]\n  name varchar [not null]\n  percent_off int [not null]\n  quantity_allowed int [not null]\n  quantity_remaining int [not null]\n  deactivated_at timestamp\n}\n// unique on (store_id, name)\n// check constraint quantity_remaining >= 0\n\nTable returns {\n  id int [pk, increment]\n  store_id int [not null, ref: > stores.id]\n  order_item_id int [not null, ref: > order_items.id]\n  quantity_returned int\n  refunded_amount_cents int\n  returned_at timestamp\n}\n\nTable fulfillments {\n  id int [pk, increment]\n  order_id int [not null, ref: > orders.id]\n  carrier varchar [not null]\n  tracking_number varchar [not null]\n  shipped_at timestamp [not null]\n}\n// unique on (carrier, tracking_number)\n\nTable fulfillment_items {\n  fulfillment_id int [not null, ref: > fulfillments.id]\n  order_item_id int [not null, ref: > order_items.id]\n  quantity int [not null]\n}\n// unique on (fulfillment_id, order_item_id)\n",
+  "pos": {
+    "customers": {
+      "x": 296,
+      "y": 639
+    },
+    "example": {
+      "x": 0,
+      "y": 0
+    },
+    "fulfillment": {
+      "x": 1578,
+      "y": 0
+    },
+    "fulfillment_items": {
+      "x": 1320,
+      "y": 432
+    },
+    "fulfillment_orders": {
+      "x": 1320,
+      "y": 439
+    },
+    "fulfillments": {
+      "x": 951,
+      "y": 679
+    },
+    "order_items": {
+      "x": 962,
+      "y": 190
+    },
+    "orders": {
+      "x": 614,
+      "y": 627
+    },
+    "product_variants": {
+      "x": 643,
+      "y": 166
+    },
+    "products": {
+      "x": 307,
+      "y": 208
+    },
+    "promo_code": {
+      "x": 277,
+      "y": 664
+    },
+    "promo_code_status": {
+      "x": 1168,
+      "y": 270
+    },
+    "promo_code_usage": {
+      "x": 893,
+      "y": 605
+    },
+    "promo_codes": {
+      "x": 270,
+      "y": 369
+    },
+    "returns": {
+      "x": 1273,
+      "y": 0
+    },
+    "shipping_address": {
+      "x": 846,
+      "y": 0
+    },
+    "shipping_addresses": {
+      "x": 643,
+      "y": 408
+    },
+    "shipping_method": {
+      "x": 1281,
+      "y": 508
+    },
+    "shipping_methods": {
+      "x": 1798,
+      "y": 0
+    },
+    "stores": {
+      "x": 0,
+      "y": 546
+    }
+  }
+}

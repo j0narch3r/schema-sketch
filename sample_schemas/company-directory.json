@@ -1,0 +1,36 @@
+{
+  "app": "schema-sketch",
+  "version": 1,
+  "name": "company directory",
+  "dbml": "Table companies {\n  id int [pk, increment]\n  name varchar [not null]\n}\n\nTable teams {\n  id int [pk, increment]\n  company_id int [not null, ref: > companies.id]\n  name varchar [not null]\n}\n\nTable people {\n  id int [pk, increment]\n  company_id int [not null, ref: > companies.id]\n  name varchar [not null]\n  email varchar(255) [not null]\n  deactivated_at timestamp\n}\n\nTable team_memberships {\n  id int [pk, increment]\n  team_id int [not null, ref: > teams.id]\n  person_id int [not null, ref: > people.id]\n  is_lead boolean [not null]\n  started_at timestamp [not null]\n  ended_at timestamp\n}\n// unique on (team_id, person_id) where ended_at is null\n\nTable oncall_periods {\n  id int [pk, increment]\n  team_id int [not null, ref: > teams.id]\n  person_id int [not null, ref: > people.id]\n  started_at timestamp [not null]\n  ended_at timestamp\n}\n// unique on (team_id) where ended_at is null\n\nTable incidents {\n  id int [pk, increment]\n  team_id int [not null, ref: > teams.id]\n  occurred_at timestamp [not null]\n  oncall_person_id int [ref: > people.id]\n}\n// oncall_person_id is an announced copy",
+  "pos": {
+    "companies": {
+      "x": 0,
+      "y": 287
+    },
+    "example": {
+      "x": 0,
+      "y": 0
+    },
+    "incidents": {
+      "x": 607,
+      "y": 462
+    },
+    "oncall_periods": {
+      "x": 629,
+      "y": 242
+    },
+    "people": {
+      "x": 270,
+      "y": 338
+    },
+    "team_memberships": {
+      "x": 629,
+      "y": 0
+    },
+    "teams": {
+      "x": 304,
+      "y": 140
+    }
+  }
+}
