@@ -244,8 +244,10 @@ function parse(src){
         cols.push(x.type==='str'?{expr:x.v}:{name:x.v})};
       if(isP('(')){p++; one(); while(isP(',')){p++; one()} expectP(')')} else one();
       const s=isP('[')?settings():{};
+      // DBML has no partial indexes. By this app's convention, an index note that starts with "where" is the condition.
+      const w=typeof s.note==='string'?s.note.match(/^\s*where\s+([\s\S]+)$/i):null;
       t.indexes.push({cols,unique:!!s.unique,pk:!!(s.pk||s['primary key']),
-        name:typeof s.name==='string'?s.name:null,type:typeof s.type==='string'?s.type:null});
+        name:typeof s.name==='string'?s.name:null,type:typeof s.type==='string'?s.type:null,where:w?w[1].trim():null});
     }
   }
   function parseTable(tok){
@@ -343,7 +345,8 @@ function toSQL(model, title){
     if(pk.length>1) lines.push('  PRIMARY KEY ('+pk.map(q).join(', ')+')');
     out.push('CREATE TABLE '+tn(t)+' (\n'+lines.join(',\n')+'\n);');
     t.indexes.filter(i=>!i.pk).forEach(i=>out.push('CREATE '+(i.unique?'UNIQUE ':'')+'INDEX '+(i.name?q(i.name)+' ':'')+'ON '+tn(t)+
-      (i.type&&/^\w+$/.test(i.type)?' USING '+i.type:'')+' ('+i.cols.map(c=>c.name?q(c.name):'('+c.expr+')').join(', ')+');'));
+      (i.type&&/^\w+$/.test(i.type)?' USING '+i.type:'')+' ('+i.cols.map(c=>c.name?q(c.name):'('+c.expr+')').join(', ')+')'+
+      (i.where?' WHERE '+i.where:'')+';'));
   });
   model.refs.forEach(r=>{
     const A=by.get(r.a.t), B=by.get(r.b.t), ca=A.cols[r.a.c].name, cb=B.cols[r.b.c].name;
@@ -376,15 +379,16 @@ function readColors(){
 }
 function tagCols(t){
   // Small tags after each column name: PK, UQ (UQ1, UQ2... when several columns are unique together), IX, NN.
+  // A star (UQ*, UQ1*, IX*) marks a partial index, which applies only to rows that match its condition.
   const tags=new Map(t.cols.map(c=>[c.name,[]])); let set=0;
   const add=(n,text,tip,accent)=>{const a=tags.get(n); if(a&&!a.some(x=>x.text===text)) a.push({text,tip,accent})};
   t.cols.forEach(c=>{ if(c.pk) add(c.name,'PK','Primary key',true) });
   t.indexes.forEach(ix=>{
-    const names=ix.cols.filter(c=>c.name).map(c=>c.name);
+    const names=ix.cols.filter(c=>c.name).map(c=>c.name), star=ix.where?'*':'', cond=ix.where?', only where '+ix.where:'';
     if(ix.pk) names.forEach(n=>add(n,'PK','Primary key',true));
-    else if(ix.unique&&names.length>1){set++; names.forEach(n=>add(n,'UQ'+set,'Unique together: '+names.join(', ')))}
-    else if(ix.unique) names.forEach(n=>add(n,'UQ','Unique'));
-    else names.forEach(n=>add(n,'IX','Indexed'));
+    else if(ix.unique&&names.length>1){set++; names.forEach(n=>add(n,'UQ'+set+star,'Unique together: '+names.join(' + ')+cond))}
+    else if(ix.unique) names.forEach(n=>add(n,'UQ'+star,'Unique'+cond));
+    else names.forEach(n=>add(n,'IX'+star,'Indexed'+cond));
   });
   t.cols.forEach(c=>{
     if(c.unique) add(c.name,'UQ','Unique');

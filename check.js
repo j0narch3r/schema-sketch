@@ -29,7 +29,7 @@ Table o { uid decimal(10,2) }
 Ref fk { o.uid <> U.id }`);
 assert.deepStrictEqual(x.tables.map(t => t.key), ["U s", "o"]);
 assert.deepStrictEqual(x.tables[0].cols.map(c => [c.name, c.type, c.pk, c.def]), [["id", "int[]", true, "-1.5"], ["note", "text", false, null]]);
-assert.deepStrictEqual(x.tables[0].indexes, [{ cols: [{ name: "id" }, { name: "note" }], unique: true, pk: false, name: null, type: null }]);
+assert.deepStrictEqual(x.tables[0].indexes, [{ cols: [{ name: "id" }, { name: "note" }], unique: true, pk: false, name: null, type: null, where: null }]);
 assert.strictEqual(x.tables[0].line, 2);
 
 // SQL export: enum, identity, constraints, defaults, indexes, composite key, and foreign keys on the "many" side.
@@ -44,6 +44,8 @@ Table shop.users {
     (email, state) [unique, name: 'by_email_state']
     made [type: btree]
     \`lower(email)\`
+    (email, score) [unique, note: 'where score > 0']
+    score [note: 'not a condition']
   }
 }
 Table memberships {
@@ -66,6 +68,8 @@ for (const line of [
   'CREATE UNIQUE INDEX "by_email_state" ON "shop"."users" ("email", "state");',
   'CREATE INDEX ON "shop"."users" USING btree ("made");',
   'CREATE INDEX ON "shop"."users" ((lower(email)));',
+  'CREATE UNIQUE INDEX ON "shop"."users" ("email", "score") WHERE score > 0;',
+  'CREATE INDEX ON "shop"."users" ("score");',
   '  PRIMARY KEY ("user_id", "team_id")',
   'ALTER TABLE "memberships" ADD FOREIGN KEY ("user_id") REFERENCES "shop"."users" ("id");',
   'ALTER TABLE "memberships" ADD FOREIGN KEY ("team_id") REFERENCES "teams" ("id");',

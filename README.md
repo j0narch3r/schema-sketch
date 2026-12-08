@@ -79,6 +79,18 @@ Import always adds a new diagram and never overwrites one. Import also accepts a
 | `Enum` | Drawn as a box that lists the values |
 | `Project`, `TableGroup`, `Note`, `checks`, `records` | Accepted and ignored |
 
+### Partial indexes
+
+DBML has no syntax for a partial index, which is an index that applies only to rows that match a condition. This app uses the index note for it. A note that starts with `where` is the condition:
+
+```
+indexes {
+  (team_id, person_id) [unique, note: 'where ended_at is null']
+}
+```
+
+The file stays valid DBML. The diagram marks the tag with a star, such as `UQ1*`, and the tooltip shows the condition. The SQL export writes `CREATE UNIQUE INDEX ... WHERE ended_at is null`.
+
 Known limits:
 
 - A composite ref such as `a.(x, y)` draws a line to the first column only.
