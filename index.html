@@ -38,8 +38,8 @@ button{cursor:pointer}
 button:hover{background:var(--head)}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 #name{width:14em;max-width:100%}
-/* Schema menu: a popover placed under its button by the toggle handler. Needs the Popover API (browsers from 2024 on). */
-#menu{position:fixed;inset:auto;margin:0;padding:6px;width:min(320px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto;
+/* Menus: popovers placed under their button by placeMenu(). They need the Popover API (browsers from 2024 on). */
+.menu{position:fixed;inset:auto;margin:0;padding:6px;width:min(320px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto;
   background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgb(0 0 0 / .18)}
 .mhead{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 10px 4px}
 .mnone{color:var(--muted);padding:4px 10px 8px}
@@ -60,6 +60,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #svg{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #svg.panning{cursor:grabbing}
 .node{cursor:move}
+#svg.hl .node:not(.on){opacity:.45}
+#svg.hl .edge:not(.on){opacity:.15}
+.edge.on path{stroke:var(--accent);stroke-width:2.5px}
+.edge.on circle,.edge.on text{fill:var(--accent)}
 #empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);padding:16px;text-align:center;pointer-events:none}
 .tools{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:12px;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
 @media (max-width:720px){
@@ -73,7 +77,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <div class="bar">
   <span class="brand">Schema Sketch</span>
   <button id="listBtn" type="button" popovertarget="menu" aria-haspopup="menu" hidden>Schemas <span aria-hidden="true">▾</span></button>
-  <div id="menu" popover role="menu" aria-label="Schemas"></div>
+  <div id="menu" class="menu" popover role="menu" aria-label="Schemas"></div>
   <input id="name" aria-label="Diagram name" maxlength="80" autocomplete="off">
   <button id="new" type="button">New</button>
   <button id="imp" type="button" title="Open an exported diagram file or a DBML text file">Import</button>
@@ -81,9 +85,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   <button id="del" type="button" hidden>Delete</button>
   <span class="grow"></span>
   <span id="status" role="status"></span>
-  <button id="jsonOut" type="button" hidden title="Save this diagram as a file that Import can open later">Export</button>
-  <button id="svgOut" type="button" hidden>Save SVG</button>
-  <button id="pngOut" type="button" hidden>Save PNG</button>
+  <button id="outBtn" type="button" popovertarget="outMenu" aria-haspopup="menu" hidden>Export <span aria-hidden="true">▾</span></button>
+  <div id="outMenu" class="menu" popover role="menu" aria-label="Export">
+    <button class="row" type="button" role="menuitem" data-out="json" title="A file that Import can open later, with table positions"><span>Schema file</span><small>.json</small></button>
+    <button class="row" type="button" role="menuitem" data-out="sql"><span>SQL for PostgreSQL</span><small>.sql</small></button>
+    <button class="row" type="button" role="menuitem" data-out="svg"><span>Vector image</span><small>.svg</small></button>
+    <button class="row" type="button" role="menuitem" data-out="png"><span>Bitmap image</span><small>.png</small></button>
+  </div>
 </div>
 <div class="work">
   <div class="edit">
@@ -161,12 +169,12 @@ function tokenize(src){
     if(src.startsWith('/*',i)||src.startsWith("'''",i)){
       const close=c==='/'?'*/':"'''", e=src.indexOf(close,i+close.length);
       if(e<0) bad(c==='/'?'Comment is never closed':'Text block is never closed');
-      if(c!=='/') out.push({type:'str',v:src.slice(i+3,e),line});
+      if(c!=='/') out.push({type:'str',v:src.slice(i+3,e),line,q:"'"});
       line+=src.slice(i,e).split('\n').length-1; i=e+close.length; continue}
     if(c==='"'||c==="'"||c==='`'){
       let j=i+1; while(j<src.length&&src[j]!==c&&src[j]!=='\n'){if(src[j]==='\\')j++; j++}
       if(src[j]!==c) bad('Quote is never closed');
-      out.push({type:c==='"'?'id':'str',v:src.slice(i+1,j),line}); i=j+1; continue}
+      out.push({type:c==='"'?'id':'str',v:src.slice(i+1,j),line,q:c}); i=j+1; continue}
     if(src.startsWith('<>',i)){out.push({type:'rel',v:'<>',line}); i+=2; continue}
     if('<>-'.includes(c)){out.push({type:'rel',v:c,line}); i++; continue}
     if('{}[]():,.'.includes(c)){out.push({type:'p',v:c,line}); i++; continue}
@@ -191,7 +199,8 @@ function parse(src){
       if(isP('(')){p++; parts.push(ident()); while(isP(',')){p++; ident()} expectP(')')} // composite ref: first column only
       else parts.push(ident())}
     return parts};
-  const keyOf=parts=>(parts.length>1&&parts[0]==='public'?parts.slice(1):parts).join('.');
+  const partsOf=parts=>parts.length>1&&parts[0]==='public'?parts.slice(1):parts;
+  const keyOf=parts=>partsOf(parts).join('.');
   const skipBlock=()=>{let d=0; do{const x=next(); if(!x) fail('Missing "}"'); if(x.type==='p'&&x.v==='{')d++; if(x.type==='p'&&x.v==='}')d--}while(d>0)};
 
   function settings(){
@@ -203,14 +212,16 @@ function parse(src){
       if(isW('ref')&&isP(':',1)){
         p+=2; const op=next(); if(!op||op.type!=='rel') fail('Expected <, >, - or <> after "ref:"',op||t);
         out.refs.push({op:op.v,to:dotted(),line:op.line}); continue}
-      const key=[]; let val=null, depth=0;
+      const key=[], vt=[]; let val=null, depth=0;
       while(peek()&&!(depth===0&&(isP(',')||isP(']')))){
         const x=next(); if(x.type==='nl') continue;
         if(x.type==='p'&&x.v==='(')depth++; if(x.type==='p'&&x.v===')')depth--;
         if(x.type==='p'&&x.v===':'&&val===null&&depth===0){val=''; continue}
-        if(val===null) key.push(x.v.toLowerCase()); else if(val==='') val=x.v;
+        if(val===null) key.push(x.v.toLowerCase()); else{vt.push(x); if(val==='') val=x.v}
       }
-      out[key.join(' ')]=val===null?true:val;
+      const k=key.join(' '); out[k]=val===null?true:val;
+      // default value as SQL text: 'text' stays a quoted string, `expr` and bare values (-1.5, true, null) pass through
+      if(k==='default'&&vt.length) out.defaultSQL=vt.length===1&&vt[0].type==='str'&&vt[0].q==="'"?"'"+vt[0].v.replace(/'/g,"''")+"'":vt.map(x=>x.v).join('');
     }
     return out;
   }
@@ -223,27 +234,42 @@ function parse(src){
   }
   function addNode(n,tok){ if(byKey[n.key]) fail('"'+n.key+'" is defined twice',tok); byKey[n.key]=n; tables.push(n) }
 
+  function parseIndexes(t){
+    expectP('{');
+    for(;;){
+      skipNl(); if(!peek()) fail('indexes block is missing "}"');
+      if(isP('}')){p++; break}
+      const cols=[], one=()=>{const x=next();
+        if(!x||(x.type!=='w'&&x.type!=='id'&&x.type!=='str')) fail('Expected a column name in indexes',x);
+        cols.push(x.type==='str'?{expr:x.v}:{name:x.v})};
+      if(isP('(')){p++; one(); while(isP(',')){p++; one()} expectP(')')} else one();
+      const s=isP('[')?settings():{};
+      t.indexes.push({cols,unique:!!s.unique,pk:!!(s.pk||s['primary key']),
+        name:typeof s.name==='string'?s.name:null,type:typeof s.type==='string'?s.type:null});
+    }
+  }
   function parseTable(tok){
-    const key=keyOf(dotted()); let alias=null, color=null;
+    const parts=partsOf(dotted()), key=parts.join('.'); let alias=null, color=null;
     if(isW('as')){p++; alias=ident()}
     if(isP('[')){const s=settings(); if(typeof s.headercolor==='string') color=s.headercolor}
     skipNl(); expectP('{');
-    const t={key,title:key,alias,kind:'table',color,cols:[]};
+    const t={key,title:key,parts,line:tok.line,alias,kind:'table',color,cols:[],indexes:[]};
     for(;;){
       skipNl(); if(!peek()) fail('Table "'+key+'" is missing "}"',tok);
       if(isP('}')){p++; break}
       const c=peek();
       if(c.type==='w'&&/^(indexes|note|checks)$/i.test(c.v)&&(isP('{',1)||isP(':',1))){
-        p++; if(isP(':')){p++; next()} else skipBlock(); continue}
+        p++; if(isP(':')){p++; next()} else if(/^indexes$/i.test(c.v)) parseIndexes(t); else skipBlock(); continue}
       const name=ident(), type=readType(c), s=isP('[')?settings():{refs:[]};
-      t.cols.push({name,type,pk:!!(s.pk||s['primary key'])});
+      t.cols.push({name,type,pk:!!(s.pk||s['primary key']),notNull:!!s['not null'],unique:!!s.unique,increment:!!s.increment,
+        def:typeof s.defaultSQL==='string'?s.defaultSQL:null});
       s.refs.forEach(r=>rawRefs.push({a:[key,name],op:r.op,b:r.to,line:r.line}));
     }
     addNode(t,tok);
   }
   function parseEnum(tok){
-    const key=keyOf(dotted()); skipNl(); expectP('{');
-    const t={key,title:key,alias:null,kind:'enum',color:null,cols:[]};
+    const parts=partsOf(dotted()), key=parts.join('.'); skipNl(); expectP('{');
+    const t={key,title:key,parts,line:tok.line,alias:null,kind:'enum',color:null,cols:[],indexes:[]};
     for(;;){
       skipNl(); if(!peek()) fail('Enum "'+key+'" is missing "}"',tok);
       if(isP('}')){p++; break}
@@ -301,6 +327,32 @@ function readImport(text, filename){
     const p=j.pos[k]; if(k!=='__proto__'&&p&&Number.isFinite(p.x)&&Number.isFinite(p.y)) pos[k]={x:p.x,y:p.y}}
   return {name:(typeof j.name==='string'&&j.name.trim().slice(0,80))||base,dbml:j.dbml,pos};
 }
+
+// Turns a parsed schema into PostgreSQL statements. Column types and default expressions pass through as written.
+function toSQL(model, title){
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"', tn=t=>t.parts.map(q).join('.'), lit=s=>"'"+String(s).replace(/'/g,"''")+"'";
+  const by=new Map(model.tables.map(t=>[t.key,t]));
+  const out=['-- PostgreSQL schema generated by Schema Sketch'+(title?' from "'+String(title).replace(/\s+/g,' ')+'"':'')];
+  model.tables.filter(t=>t.kind==='enum').forEach(e=>out.push('CREATE TYPE '+tn(e)+' AS ENUM ('+e.cols.map(c=>lit(c.name)).join(', ')+');'));
+  model.tables.filter(t=>t.kind==='table').forEach(t=>{
+    const pk=[...new Set([...t.cols.filter(c=>c.pk).map(c=>c.name),
+      ...t.indexes.filter(i=>i.pk).flatMap(i=>i.cols.filter(c=>c.name).map(c=>c.name))])];
+    const lines=t.cols.map(c=>'  '+q(c.name)+' '+c.type+
+      (c.increment&&!/serial/i.test(c.type)?' GENERATED BY DEFAULT AS IDENTITY':'')+
+      (pk.length===1&&pk[0]===c.name?' PRIMARY KEY':'')+(c.notNull?' NOT NULL':'')+(c.unique?' UNIQUE':'')+(c.def!=null?' DEFAULT '+c.def:''));
+    if(pk.length>1) lines.push('  PRIMARY KEY ('+pk.map(q).join(', ')+')');
+    out.push('CREATE TABLE '+tn(t)+' (\n'+lines.join(',\n')+'\n);');
+    t.indexes.filter(i=>!i.pk).forEach(i=>out.push('CREATE '+(i.unique?'UNIQUE ':'')+'INDEX '+(i.name?q(i.name)+' ':'')+'ON '+tn(t)+
+      (i.type&&/^\w+$/.test(i.type)?' USING '+i.type:'')+' ('+i.cols.map(c=>c.name?q(c.name):'('+c.expr+')').join(', ')+');'));
+  });
+  model.refs.forEach(r=>{
+    const A=by.get(r.a.t), B=by.get(r.b.t), ca=A.cols[r.a.c].name, cb=B.cols[r.b.c].name;
+    if(r.op==='<>'){out.push('-- Many-to-many between '+tn(A)+'.'+q(ca)+' and '+tn(B)+'.'+q(cb)+'. Add a join table for it.'); return}
+    const [F,fc,T,tc]=r.op==='<'?[B,cb,A,ca]:[A,ca,B,cb];   // the "many" side holds the foreign key
+    out.push('ALTER TABLE '+tn(F)+' ADD FOREIGN KEY ('+q(fc)+') REFERENCES '+tn(T)+' ('+q(tc)+');');
+  });
+  return out.join('\n\n')+'\n';
+}
 </script>
 <script src="sample_schemas/samples.js"></script>
 <script id="app">
@@ -322,9 +374,27 @@ function readColors(){
   const cs=getComputedStyle(document.documentElement), g=n=>cs.getPropertyValue(n).trim();
   C={bg:g('--bg'),surface:g('--surface'),ink:g('--ink'),muted:g('--muted'),line:g('--line'),head:g('--head'),accent:g('--accent'),edge:g('--edge')};
 }
+function tagCols(t){
+  // Small tags after each column name: PK, UQ (UQ1, UQ2... when several columns are unique together), IX, NN.
+  const tags=new Map(t.cols.map(c=>[c.name,[]])); let set=0;
+  const add=(n,text,tip,accent)=>{const a=tags.get(n); if(a&&!a.some(x=>x.text===text)) a.push({text,tip,accent})};
+  t.cols.forEach(c=>{ if(c.pk) add(c.name,'PK','Primary key',true) });
+  t.indexes.forEach(ix=>{
+    const names=ix.cols.filter(c=>c.name).map(c=>c.name);
+    if(ix.pk) names.forEach(n=>add(n,'PK','Primary key',true));
+    else if(ix.unique&&names.length>1){set++; names.forEach(n=>add(n,'UQ'+set,'Unique together: '+names.join(', ')))}
+    else if(ix.unique) names.forEach(n=>add(n,'UQ','Unique'));
+    else names.forEach(n=>add(n,'IX','Indexed'));
+  });
+  t.cols.forEach(c=>{
+    if(c.unique) add(c.name,'UQ','Unique');
+    c.tags=tags.get(c.name); if(c.notNull&&!c.tags.some(x=>x.text==='PK')) c.tags.push({text:'NN',tip:'Not null'});
+  });
+}
 function measure(t){
-  const nameW=Math.max(0,...t.cols.map(c=>c.name.length+(c.pk?3:0))), typeW=Math.max(0,...t.cols.map(c=>c.type.length));
-  t.w=Math.ceil(Math.max(170,(nameW+typeW)*CW+PAD*2+24,t.title.length*CW*1.1+PAD*2+(t.kind==='enum'?44:0)));
+  tagCols(t);
+  const rowW=Math.max(0,...t.cols.map(c=>(c.name.length+c.type.length)*CW+c.tags.reduce((s,g)=>s+g.text.length*5.6+6,0)));
+  t.w=Math.ceil(Math.max(170,rowW+PAD*2+24,t.title.length*CW*1.1+PAD*2+(t.kind==='enum'?44:0)));
   t.h=HEAD+t.cols.length*ROW;
 }
 function headColors(t){
@@ -343,8 +413,8 @@ function nodeSVG(t){
   t.cols.forEach((c,i)=>{
     const ry=HEAD+i*ROW;
     s+=`<line x1="0" x2="${w}" y1="${ry}" y2="${ry}" stroke="${C.line}"/>`+
-      `<text x="${PAD}" y="${ry+18}" font-size="12" fill="${C.ink}"${c.pk?' font-weight="600"':''}>${esc(c.name)}`+
-      (c.pk?`<tspan dx="6" font-size="9" font-weight="600" fill="${C.accent}">PK</tspan>`:'')+`</text>`+
+      `<text x="${PAD}" y="${ry+18}" font-size="12" fill="${C.ink}"${c.tags.some(g=>g.text==='PK')?' font-weight="600"':''}>${esc(c.name)}`+
+      c.tags.map(g=>`<tspan dx="6" font-size="9" font-weight="600" fill="${g.accent?C.accent:C.muted}">${g.text}<title>${esc(g.tip)}</title></tspan>`).join('')+`</text>`+
       `<text x="${w-PAD}" y="${ry+18}" font-size="12" text-anchor="end" fill="${C.muted}">${esc(c.type)}</text>`;
   });
   return s+`<rect width="${w}" height="${t.h}" rx="6" fill="none" stroke="${C.line}"/></g>`;
@@ -357,8 +427,17 @@ function edgeSVG(r){
   const xa=sa>0?pa.x+A.w:pa.x, xb=sb>0?pb.x+B.w:pb.x, d=Math.max(40,Math.abs(xb-xa)/2);
   const la=r.op==='>'||r.op==='<>'?'*':'1', lb=r.op==='<'||r.op==='<>'?'*':'1';
   const lab=(x,y,s,t)=>`<text x="${x+s*8}" y="${y-6}" font-size="11" font-family="${MONO}" text-anchor="${s>0?'start':'end'}" fill="${C.edge}">${t}</text>`;
-  return `<path d="M${xa} ${ya}C${xa+sa*d} ${ya} ${xb+sb*d} ${yb} ${xb} ${yb}" fill="none" stroke="${C.edge}" stroke-width="1.5"/>`+
-    `<circle cx="${xa}" cy="${ya}" r="3" fill="${C.edge}"/><circle cx="${xb}" cy="${yb}" r="3" fill="${C.edge}"/>`+lab(xa,ya,sa,la)+lab(xb,yb,sb,lb);
+  return `<g class="edge${hl&&(r.a.t===hl||r.b.t===hl)?' on':''}">`+
+    `<path d="M${xa} ${ya}C${xa+sa*d} ${ya} ${xb+sb*d} ${yb} ${xb} ${yb}" fill="none" stroke="${C.edge}" stroke-width="1.5"/>`+
+    `<circle cx="${xa}" cy="${ya}" r="3" fill="${C.edge}"/><circle cx="${xb}" cy="${yb}" r="3" fill="${C.edge}"/>`+lab(xa,ya,sa,la)+lab(xb,yb,sb,lb)+`</g>`;
+}
+// Hover highlight: the table under the pointer, its relationship lines and the tables they reach stay bright; the rest dims.
+let hl=null;
+function setHL(key){
+  if(key===hl) return; hl=key; svg.classList.toggle('hl',!!hl);
+  const on=new Set(hl?[hl]:[]); if(hl) model.refs.forEach(r=>{ if(r.a.t===hl) on.add(r.b.t); if(r.b.t===hl) on.add(r.a.t) });
+  $('nodes').querySelectorAll('.node').forEach(n=>n.classList.toggle('on',on.has(n.dataset.key)));
+  $('edges').innerHTML=edgesSVG();
 }
 const edgesSVG=()=>model.refs.map(edgeSVG).join('');
 const nodesSVG=()=>model.tables.map(nodeSVG).join('');
@@ -370,6 +449,14 @@ function render(){
   readColors();
   $('edges').innerHTML=edgesSVG(); $('nodes').innerHTML=nodesSVG();
   $('empty').hidden=model.tables.length>0; applyView();
+  const k=hl; hl=null; setHL(k&&byKey[k]?k:null);     // the nodes were rebuilt, so put the highlight classes back
+}
+function jumpTo(key){
+  // Select the table's first line in the editor and scroll it into view.
+  const t=byKey[key]; if(!t||!t.line) return;
+  const lines=src.value.split('\n'), start=lines.slice(0,t.line-1).reduce((s,l)=>s+l.length+1,0);
+  src.focus(); src.setSelectionRange(start,start+(lines[t.line-1]||'').length);
+  const lh=parseFloat(getComputedStyle(src).lineHeight)||20; src.scrollTop=Math.max(0,(t.line-1)*lh-src.clientHeight/3);
 }
 
 /* ---------- layout ---------- */
@@ -427,12 +514,18 @@ svg.addEventListener('pointerdown',e=>{
 svg.addEventListener('pointermove',e=>{
   if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
   if(drag.key){
+    if(!drag.moved&&Math.hypot(dx,dy)<4) return;      // a press that barely moves is a click, not a drag
     const p=doc.pos[drag.key]; p.x=Math.round(drag.ox+dx/view.k); p.y=Math.round(drag.oy+dy/view.k); drag.moved=true;
     drag.el.setAttribute('transform',`translate(${p.x} ${p.y})`); $('edges').innerHTML=edgesSVG();
   }else{view.tx=drag.ox+dx; view.ty=drag.oy+dy; applyView()}
 });
-const endDrag=()=>{ if(drag&&drag.moved) touch(); drag=null; svg.classList.remove('panning') };
+const endDrag=e=>{
+  if(drag&&drag.moved) touch(); else if(drag&&drag.key&&e.type==='pointerup') jumpTo(drag.key);
+  drag=null; svg.classList.remove('panning');
+};
 svg.addEventListener('pointerup',endDrag); svg.addEventListener('pointercancel',endDrag);
+svg.addEventListener('pointerover',e=>{ if(drag) return; const n=e.target.closest('.node'); setHL(n?n.dataset.key:null) });
+svg.addEventListener('pointerleave',()=>{ if(!drag) setHL(null) });
 svg.addEventListener('wheel',e=>{
   e.preventDefault(); const r=svg.getBoundingClientRect();
   if(e.ctrlKey||e.metaKey) zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*0.01));
@@ -448,16 +541,90 @@ $('arrange').onclick=()=>{ if(!model.tables.length) return; arrange(); render();
    Anywhere else: diagrams go to this browser's localStorage, through localCol(), which has the same small interface. */
 let db=null, col=null, dl=null, where='', saved=[], saveTimer=null, dirty=false, chain=Promise.resolve();
 const setStatus=t=>{$('status').textContent=t};
+const localMap=()=>{try{return JSON.parse(localStorage.getItem('diagrams')||'{}')||{}}catch(e){return {}}};
+const slug=s=>String(s||'').replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'schema';
 function localCol(){
   // ponytail: one localStorage key holds every diagram (about 5 MB in most browsers); move to IndexedDB if that fills up
   const KEY='diagrams'; let cb=null;
-  const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){return {}}};
+  const read=localMap;
   const emit=()=>{ if(!cb) return; const m=read(); cb({metadata:{fromCache:false},docs:Object.keys(m).map(id=>({id,data:()=>m[id]}))}) };
   const write=m=>{localStorage.setItem(KEY,JSON.stringify(m)); emit()};
   return {onSnapshot:f=>{cb=f; emit()},
     doc:id=>({set:async body=>{const m=read(); m[id]=body; write(m)}, delete:async()=>{const m=read(); delete m[id]; write(m)}})};
 }
-const fileName=ext=>(doc.name.replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'')||'schema')+'.'+ext;
+/* Folder store (Chrome and Edge only): each schema is a .json file in a folder the user picks. Same interface as localCol(). */
+let folderOK=false, folder=null, lostDir=null;         // lostDir: a remembered folder that needs permission again
+function dirCol(dir){
+  let cb=null; const stems=new Map();                  // schema id -> file name without ".json"
+  async function list(){
+    const docs=[]; stems.clear();
+    for await(const [name,h] of dir.entries()){
+      if(h.kind!=='file'||!name.endsWith('.json')) continue;
+      try{
+        const f=await h.getFile(); if(f.size>1e6) continue;
+        const text=await f.text(), j=JSON.parse(text), d=readImport(text,name); if(!d) continue;   // other JSON files are ignored
+        const stem=name.slice(0,-5); let id=j.id;
+        if(typeof id!=='string'||!/^[\w-]{1,80}$/.test(id)||stems.has(id)) id='f_'+slug(stem);
+        stems.set(id,stem); docs.push({id,data:()=>Object.assign({updatedAt:f.lastModified},d)});
+      }catch(e){}
+    }
+    return docs;
+  }
+  const emit=async()=>{ if(cb) cb({metadata:{fromCache:false},docs:await list()}) };
+  const exists=n=>dir.getFileHandle(n).then(()=>true,()=>false);
+  const api={
+    onSnapshot:(next,error)=>{cb=next; emit().catch(error)},
+    // Copies schemas that the folder does not have yet (used when the user moves from browser storage to a folder).
+    adopt:async map=>{
+      await list();
+      for(const id of Object.keys(map)){
+        const d=/^[\w-]{1,80}$/.test(id)&&!stems.has(id)?readImport(JSON.stringify(map[id]),''):null;
+        if(d) await api.doc(id).set(d);
+      }
+    },
+    doc:id=>({
+      set:async body=>{
+        // The file is named after the schema. A rename writes the new file, then removes the old one.
+        // A name that another file already uses gets a number, so no file that this schema does not own is overwritten.
+        const old=stems.get(id), base=slug(body.name); let stem=base, n=1;
+        if(old&&old.toLowerCase()===base.toLowerCase()) stem=old;
+        else while(await exists(stem+'.json')) stem=base+'-'+(++n);
+        const w=await (await dir.getFileHandle(stem+'.json',{create:true})).createWritable();
+        await w.write(JSON.stringify({app:'schema-sketch',version:1,id,name:body.name,dbml:body.dbml,pos:body.pos},null,2)); await w.close();
+        if(old&&old!==stem) await dir.removeEntry(old+'.json').catch(()=>{});
+        stems.set(id,stem); await emit();
+      },
+      delete:async()=>{const s=stems.get(id); if(s){await dir.removeEntry(s+'.json'); stems.delete(id)} await emit()}})};
+  return api;
+}
+// One remembered value (the folder handle) in IndexedDB, which can hold a handle where localStorage cannot.
+const kv=(mode,fn)=>new Promise((res,rej)=>{
+  const open=indexedDB.open('schema-sketch',1);
+  open.onupgradeneeded=()=>open.result.createObjectStore('kv');
+  open.onerror=()=>rej(open.error);
+  open.onsuccess=()=>{const tx=open.result.transaction('kv',mode), r=fn(tx.objectStore('kv'));
+    tx.oncomplete=()=>{open.result.close(); res(r.result)}; tx.onerror=tx.onabort=()=>rej(tx.error)};
+});
+function enterFolder(dir,c){
+  folder=dir; lostDir=null;
+  useStore(c||dirCol(dir),' in the folder "'+dir.name+'"',()=>{
+    folder=null; useStore(localCol(),' in this browser'); setStatus('The folder could not be read. Schemas are saved in this browser again.')});
+}
+async function pickFolder(){
+  let dir; try{dir=await showDirectoryPicker({mode:'readwrite'})}catch(e){return}   // the user closed the picker
+  try{
+    const c=dirCol(dir); await c.adopt(localMap());
+    kv('readwrite',s=>s.put(dir,'dir')).catch(()=>{});
+    enterFolder(dir,c);
+  }catch(e){ setStatus('That folder could not be used.') }
+}
+async function reconnectFolder(){
+  const dir=lostDir; if(!dir) return;
+  let ok=false; try{ok=(await dir.requestPermission({mode:'readwrite'}))==='granted'}catch(e){}
+  if(ok) enterFolder(dir); else setStatus('The browser did not allow access to that folder.');
+}
+function leaveFolder(){ folder=null; lostDir=null; kv('readwrite',s=>s.delete('dir')).catch(()=>{}); useStore(localCol(),' in this browser') }
+const fileName=ext=>slug(doc.name)+'.'+ext;
 function saveFile(ext,data){
   if(dl) return dl.save({filename:fileName(ext),data}).catch(e=>{ if(e&&e.code!=='declined') setStatus('The file could not be saved here.') });
   const a=document.createElement('a'), url=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));
@@ -471,10 +638,10 @@ function touch(){
   setStatus('Unsaved changes'); clearTimeout(saveTimer); saveTimer=setTimeout(flush,1500);
 }
 function flush(){
-  clearTimeout(saveTimer); saveTimer=null; if(!db||!dirty) return;
-  dirty=false; const id=doc.id, body=JSON.parse(JSON.stringify({name:doc.name,dbml:doc.dbml,pos:doc.pos,updatedAt:Date.now()}));
+  clearTimeout(saveTimer); saveTimer=null; if(!db||!col||!dirty) return;
+  dirty=false; const c=col, id=doc.id, body=JSON.parse(JSON.stringify({name:doc.name,dbml:doc.dbml,pos:doc.pos,updatedAt:Date.now()}));
   setStatus('Saving…');
-  chain=chain.then(()=>col.doc(id).set(body)).then(
+  chain=chain.then(()=>c.doc(id).set(body)).then(
     ()=>{ if(!dirty) setStatus('Saved'+where) },
     e=>{ const c=e&&e.code; setStatus(c==='quota_exceeded'?'Storage is full. Delete a diagram to save again.':
       c==='invalid_argument'?'This diagram could not be saved. You may have view-only access.':'Save failed. Your draft is kept in this browser.') });
@@ -497,6 +664,32 @@ function renderList(){
       menu.appendChild(b)});
   };
   group('My schemas',mine,'None yet. Press New, or edit a sample.'); group('Samples',samples);
+  if(folderOK){
+    menu.appendChild(el('div','mhead','Storage'));
+    menu.appendChild(el('div','mnone',folder?'Each schema is a .json file in the folder "'+folder.name+'".':'Schemas are kept in this browser. Clearing site data deletes them.'));
+    const act=(name,text)=>{const b=el('button','row',''); b.type='button'; b.dataset.act=name; b.setAttribute('role','menuitem'); b.append(el('span','',text)); menu.appendChild(b)};
+    if(lostDir&&!folder) act('reconnect','Reconnect the folder "'+lostDir.name+'"');
+    act('folder',folder?'Use a different folder…':'Save to a folder…');
+    if(folder) act('browser','Go back to browser storage');
+  }
+}
+function useStore(c,label,onFail){
+  // Switch to a store and listen to it. Every store has the same interface: onSnapshot(next, error) and doc(id).set / .delete.
+  if(col) flush();
+  col=c; where=label; saved=[]; renderList();
+  if(dirty){clearTimeout(saveTimer); saveTimer=setTimeout(flush,1500)}
+  const slow=setTimeout(()=>{ if(col===c) setStatus("Saved diagrams can't be reached yet.") },10000);
+  c.onSnapshot(s=>{
+    if(col!==c) return;
+    if(!s.metadata.fromCache){clearTimeout(slow); if($('status').textContent.startsWith('Saved diagrams')) setStatus('')}
+    saved=s.docs.map(x=>Object.assign({id:x.id},x.data())).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+    if(pristine&&saved.length) openDoc(saved[0]); else renderList();
+    // ponytail: changes to the open diagram from another tab are not merged in; last save wins
+  },()=>{
+    if(col!==c) return; clearTimeout(slow);
+    if(onFail) return onFail();
+    db=null; renderList(); setStatus('Saved diagrams are unavailable. Your draft is kept in this browser only.');
+  });
 }
 function openDoc(d){
   flush(); pristine=false;
@@ -509,25 +702,17 @@ async function initStore(){
   const cl=window.claude&&window.claude.use?window.claude:null;
   const [d,u,down]=cl?await Promise.all([cl.use('db'),cl.use('user'),cl.use('downloads')]):[null,null,null];
   dl=down;
-  if(dl||!cl){                                       // inside Claude a file can only be saved through the downloads capability
-    $('svgOut').hidden=$('pngOut').hidden=$('jsonOut').hidden=false;
-    $('svgOut').onclick=()=>{ if(model.tables.length) saveFile('svg',exportSVG().text) };
-    $('pngOut').onclick=()=>{ if(model.tables.length) exportPNG().then(b=>saveFile('png',b),()=>setStatus('The PNG could not be drawn.')) };
-    $('jsonOut').onclick=()=>saveFile('json',JSON.stringify({app:'schema-sketch',version:1,name:doc.name,dbml:doc.dbml,pos:doc.pos},null,2));
-  }
+  if(dl||!cl) $('outBtn').hidden=false;              // inside Claude a file can only be saved through the downloads capability
   if(cl){
     const uid=u?await u.id():null;
     if(!d||!uid){setStatus('Saving is unavailable here. Your draft is kept in this browser only.'); return}
-    db=d; col=db.collection('data/users/'+uid);
-  }else{ db={}; col=localCol(); where=' in this browser' }
-  renderList();
-  const slow=setTimeout(()=>setStatus("Saved diagrams can't be reached yet."),10000);
-  col.onSnapshot(s=>{
-    if(!s.metadata.fromCache){clearTimeout(slow); if($('status').textContent.startsWith('Saved diagrams')) setStatus('')}
-    saved=s.docs.map(x=>Object.assign({id:x.id},x.data())).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
-    if(pristine&&saved.length) openDoc(saved[0]); else renderList();
-    // ponytail: changes to the open diagram from another tab are not merged in; last save wins
-  },()=>{clearTimeout(slow); db=null; renderList(); setStatus('Saved diagrams are unavailable. Your draft is kept in this browser only.')});
+    db=d; useStore(db.collection('data/users/'+uid),''); return;
+  }
+  db={}; folderOK=!!window.showDirectoryPicker;
+  let dir=null, ok=false;                              // a folder chosen on an earlier visit, and whether the browser still allows it
+  if(folderOK) try{ dir=await kv('readonly',s=>s.get('dir')); ok=!!dir&&(await dir.queryPermission({mode:'readwrite'}))==='granted' }catch(e){ dir=null }
+  if(ok) enterFolder(dir);
+  else{ lostDir=dir||null; useStore(localCol(),' in this browser'); if(dir) setStatus('Open Schemas to reconnect the folder "'+dir.name+'".') }
 }
 
 /* ---------- export ---------- */
@@ -551,20 +736,37 @@ src.addEventListener('input',()=>{doc.dbml=src.value; touch(); clearTimeout(pars
 $('name').addEventListener('input',()=>{doc.name=$('name').value.trim()||'Untitled diagram'; touch()});
 menu.addEventListener('click',e=>{
   const b=e.target.closest('.row'); if(!b) return;
+  menu.hidePopover();
+  if(b.dataset.act==='folder') return pickFolder();
+  if(b.dataset.act==='reconnect') return reconnectFolder();
+  if(b.dataset.act==='browser') return leaveFolder();
   const v=b.dataset.id, d=saved.find(x=>x.id===v)||samples.find(x=>x.id===v);
-  menu.hidePopover(); if(d&&v!==doc.id) openDoc(d);
+  if(d&&v!==doc.id) openDoc(d);
 });
-menu.addEventListener('toggle',e=>{                    // on open: place the menu under its button and focus the current row
-  if(e.newState!=='open') return;
-  const r=$('listBtn').getBoundingClientRect();
-  menu.style.left=Math.max(8,Math.min(r.left,innerWidth-menu.offsetWidth-8))+'px'; menu.style.top=(r.bottom+6)+'px';
-  const cur=menu.querySelector('[aria-checked="true"]')||menu.querySelector('.row'); if(cur) cur.focus();
+$('outMenu').addEventListener('click',e=>{
+  const b=e.target.closest('.row'); if(!b) return;
+  $('outMenu').hidePopover(); const kind=b.dataset.out;
+  if(kind==='json') return saveFile('json',JSON.stringify({app:'schema-sketch',version:1,name:doc.name,dbml:doc.dbml,pos:doc.pos},null,2));
+  if(!model.tables.length) return setStatus('There are no tables to export.');
+  if(kind==='svg') return saveFile('svg',exportSVG().text);
+  if(kind==='png') return exportPNG().then(blob=>saveFile('png',blob),()=>setStatus('The PNG could not be drawn.'));
+  if(!$('err').hidden) return setStatus('Fix the syntax error before you export SQL.');
+  saveFile('sql',toSQL(model,doc.name));
 });
-menu.addEventListener('keydown',e=>{
-  if(e.key!=='ArrowDown'&&e.key!=='ArrowUp') return; e.preventDefault();
-  const rows=[...menu.querySelectorAll('.row')], i=rows.indexOf(document.activeElement);
-  if(rows.length) rows[(i+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length].focus();
-});
+function wireMenu(m,btn){
+  m.addEventListener('toggle',e=>{                     // on open: place the menu under its button and focus the current row
+    if(e.newState!=='open') return;
+    const r=btn.getBoundingClientRect();
+    m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px'; m.style.top=(r.bottom+6)+'px';
+    const cur=m.querySelector('[aria-checked="true"]')||m.querySelector('.row'); if(cur) cur.focus();
+  });
+  m.addEventListener('keydown',e=>{
+    if(e.key!=='ArrowDown'&&e.key!=='ArrowUp') return; e.preventDefault();
+    const rows=[...m.querySelectorAll('.row')], i=rows.indexOf(document.activeElement);
+    if(rows.length) rows[(i+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length].focus();
+  });
+}
+wireMenu(menu,$('listBtn')); wireMenu($('outMenu'),$('outBtn'));
 $('new').onclick=()=>{openDoc({id:newId(),name:'Untitled diagram',dbml:'Table example {\n  id int [pk]\n  name varchar\n}\n',pos:{}}); src.focus()};
 $('imp').onclick=()=>$('impFile').click();
 $('impFile').addEventListener('change',async()=>{
@@ -581,7 +783,7 @@ $('del').onclick=()=>{
     armTimer=setTimeout(()=>{b.classList.remove('armed'); b.textContent='Delete'},3000); return}
   clearTimeout(armTimer); b.classList.remove('armed'); b.textContent='Delete';
   clearTimeout(saveTimer); dirty=false; const id=doc.id;
-  if(db) chain=chain.then(()=>col.doc(id).delete()).then(()=>setStatus('Deleted'),()=>setStatus('Delete failed.'));
+  const c=col; if(db&&c) chain=chain.then(()=>c.doc(id).delete()).then(()=>setStatus('Deleted'),()=>setStatus('Delete failed.'));
   const rest=saved.filter(d=>d.id!==id); saved=rest;
   openDoc(rest[0]||samples[0]||{id:newId(),name:'Untitled diagram',dbml:'',pos:{}});
 };

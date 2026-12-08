@@ -10,6 +10,10 @@ This project is not affiliated with dbdiagram.io or Holistics.
 - Drag tables to move them. Drag the background or scroll to pan. Pinch or Ctrl/Cmd-scroll to zoom.
 - Auto-arrange and Fit buttons.
 - Relationship lines connect the exact columns and are labelled `1` and `*` at each end.
+- Constraint tags after each column name: `PK`, `UQ`, `NN` (not null) and `IX` (indexed). Columns that are unique together share a numbered tag such as `UQ1`. Hold the pointer over a tag to read what it means.
+- Hold the pointer over a table to highlight its relationships. Click a table to jump to its definition in the editor.
+- Export as a schema file, PostgreSQL statements, an SVG image or a PNG image.
+- Save schemas as files in a folder that you choose (Chrome and Edge).
 - Light and dark themes that follow the system setting.
 
 ## Run it
@@ -18,7 +22,23 @@ This project is not affiliated with dbdiagram.io or Holistics.
 
 **As a Claude artifact.** Give `index.html` to Claude and ask it to publish the file as an artifact with the `db`, `user` and `downloads` capabilities. Diagrams autosave to storage that is private to each signed-in viewer of that artifact.
 
-Both modes have the same controls: a list of saved diagrams, New, Delete, Save SVG and Save PNG.
+Both modes have the same controls: the Schemas menu, New, Import, Delete and the Export menu.
+
+## Where schemas are saved
+
+In a browser, the app saves schemas in the storage of that browser. They are not files on disk, and clearing the site data of the browser deletes them.
+
+In Chrome and Edge you can save to a folder instead. Open the **Schemas** menu and choose **Save to a folder…**. After that:
+
+- Each schema is one `.json` file in the folder, named after the schema. A rename of the schema renames the file.
+- The app copies the schemas from browser storage into the folder the first time. The copies in browser storage stay where they are.
+- The app ignores other `.json` files in the folder and never overwrites a file that it did not create.
+- The browser can ask for permission again on a later visit. The Schemas menu then shows a **Reconnect** entry.
+- **Go back to browser storage** disconnects the folder. The files stay in the folder.
+
+## SQL export
+
+**Export > SQL for PostgreSQL** writes `CREATE TYPE`, `CREATE TABLE`, `CREATE INDEX` and `ALTER TABLE ... ADD FOREIGN KEY` statements. Column types and default expressions pass through as you wrote them, so write PostgreSQL types in the DBML. A many-to-many ref (`<>`) becomes a comment, because it needs a join table.
 
 ## Sample schemas
 
@@ -53,15 +73,16 @@ Import always adds a new diagram and never overwrites one. Import also accepts a
 | Element | Support |
 | --- | --- |
 | `Table` | Name, schema prefix, alias (`as`), `headercolor` |
-| Columns | Name, type, `pk` / `primary key`, inline `ref:` |
+| Columns | Name, type, `pk` / `primary key`, `not null`, `unique`, `increment`, `default:`, inline `ref:` |
+| `indexes` | Single and composite indexes, expressions in backticks, `unique`, `pk`, `name:`, `type:` |
 | `Ref` | Short form and block form, with `<`, `>`, `-`, `<>` |
 | `Enum` | Drawn as a box that lists the values |
-| `Project`, `TableGroup`, `Note`, `indexes`, `checks`, `records` | Accepted and ignored |
+| `Project`, `TableGroup`, `Note`, `checks`, `records` | Accepted and ignored |
 
 Known limits:
 
 - A composite ref such as `a.(x, y)` draws a line to the first column only.
-- There is no SQL import or export.
+- There is no SQL import.
 - The editor is a plain text area with no syntax highlighting.
 
 ## Development
@@ -77,7 +98,7 @@ Run the parser test with Node:
 node check.js
 ```
 
-The test parses the sample schema and a harder schema, checks the line numbers of three syntax errors, checks the import reader, checks that every sample parses and that `samples.js` is up to date, and checks that the `app` script has no syntax error. It does not test the user interface.
+The test parses the sample schema and a harder schema, checks the line numbers of three syntax errors, checks the import reader and the SQL export, checks that every sample parses and that `samples.js` is up to date, and checks that the `app` script has no syntax error. It does not test the user interface.
 
 ## Status
 
