@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Schema Sketch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Base reset. The Claude artifact host adds the same rules; they are repeated here so the file also runs on its own. */
+body{margin:0}
+[hidden]{display:none!important}
+/* Layout: one-screen tool. Toolbar on top, DBML editor left, pannable diagram canvas right; stacks on phones. */
+:root{
+  --bg:#eef1f6; --surface:#ffffff; --ink:#18212f; --muted:#5d6b82; --line:#d3dae6;
+  --head:#e6ecf6; --accent:#2456d6; --edge:#74829a; --dot:#c9d1df; --danger:#b3261e;
+  --ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0f141c; --surface:#171f2a; --ink:#e6ebf3; --muted:#93a0b5; --line:#2b3646;
+  --head:#222e3f; --accent:#7da2ff; --edge:#7c8aa1; --dot:#263142; --danger:#ff8a80; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0f141c; --surface:#171f2a; --ink:#e6ebf3; --muted:#93a0b5; --line:#2b3646;
+  --head:#222e3f; --accent:#7da2ff; --edge:#7c8aa1; --dot:#263142; --danger:#ff8a80; color-scheme:dark }
+
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:13px;overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-block:8px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{font-weight:600;font-size:14px;letter-spacing:.01em;margin-right:4px}
+.grow{flex:1;min-width:0}
+#status{color:var(--muted);font-size:12px;min-width:0}
+button,select,input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 10px;min-width:0}
+button{cursor:pointer}
+button:hover{background:var(--head)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#name{width:14em;max-width:100%}
+#list{max-width:14em}
+#del.armed{color:var(--danger);border-color:var(--danger)}
+
+.work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(260px,34%) 1fr}
+.edit{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--line);background:var(--surface)}
+#src{flex:1;min-height:0;resize:none;border:0;border-radius:0;outline:0;white-space:pre;overflow:auto;tab-size:2;
+  padding:14px 16px;padding-left:max(16px,env(safe-area-inset-left,0px));font:13px/1.55 var(--mono)}
+#src:focus-visible{outline:0;box-shadow:inset 0 2px 0 var(--accent)}
+#err{border-top:1px solid var(--line);color:var(--danger);font:12px/1.4 var(--mono);padding:8px 16px;padding-left:max(16px,env(safe-area-inset-left,0px));overflow-wrap:anywhere}
+.canvas{position:relative;min-width:0;min-height:0;overflow:hidden;background-color:var(--bg);background-image:radial-gradient(var(--dot) 1px,transparent 1.3px)}
+#svg{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#svg.panning{cursor:grabbing}
+.node{cursor:move}
+#empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);padding:16px;text-align:center;pointer-events:none}
+.tools{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:12px;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+@media (max-width:720px){
+  .work{grid-template-columns:1fr;grid-template-rows:38% 1fr}
+  .edit{border-right:0;border-bottom:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <span class="brand">Schema Sketch</span>
+  <select id="list" aria-label="Open a saved diagram" hidden></select>
+  <input id="name" aria-label="Diagram name" maxlength="80" autocomplete="off">
+  <button id="new" type="button">New</button>
+  <button id="del" type="button" hidden>Delete</button>
+  <span class="grow"></span>
+  <span id="status" role="status"></span>
+  <button id="svgOut" type="button" hidden>Save SVG</button>
+  <button id="pngOut" type="button" hidden>Save PNG</button>
+</div>
+<div class="work">
+  <div class="edit">
+    <textarea id="src" aria-label="DBML source" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <div id="err" role="alert" hidden></div>
+  </div>
+  <div class="canvas" id="canvas">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg" aria-label="Schema diagram"><g id="vp"><g id="edges"></g><g id="nodes"></g></g></svg>
+    <div id="empty" hidden>Write a Table block in the editor to draw it here.</div>
+    <div class="tools">
+      <button id="arrange" type="button">Auto-arrange</button>
+      <button id="fit" type="button">Fit</button>
+      <button id="zout" type="button" aria-label="Zoom out">−</button>
+      <button id="zin" type="button" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dagre/0.8.5/dagre.min.js"></script>
+<script id="parser">
+// DBML subset parser: Table (alias, headercolor, column settings, inline ref), Ref (short and block form), Enum.
+// Project / TableGroup / Note / indexes blocks are skipped.
+// ponytail: hand-written subset; swap for @dbml/core if full DBML or SQL import/export is needed.
+const SAMPLE = `// Sample schema: a library's lending records.
+// Edit it, or press New to start your own.
+
+Table members {
+  id int [pk, increment]
+  email varchar(255) [unique, not null]
+  full_name varchar
+  joined_on date [not null]
+}
+
+Table authors {
+  id int [pk]
+  name varchar [not null]
+}
+
+Table books {
+  id int [pk]
+  isbn char(13) [unique]
+  title varchar [not null]
+  author_id int [ref: > authors.id]
+  shelf varchar(8)
+}
+
+Table loans {
+  id int [pk]
+  book_id int [not null]
+  member_id int [not null]
+  status loan_status
+  due_on date
+  returned_on date
+}
+
+Enum loan_status {
+  out
+  returned
+  overdue
+}
+
+Ref: loans.book_id > books.id
+Ref: loans.member_id > members.id
+`;
+
+function tokenize(src){
+  const out=[]; let i=0, line=1;
+  const bad=m=>{const e=new Error(m); e.line=line; throw e};
+  const word=/[^\s{}\[\]():,.<>\-'"`]+/y;
+  while(i<src.length){
+    const c=src[i];
+    if(c==='\n'){out.push({type:'nl',v:'',line}); line++; i++; continue}
+    if(/\s/.test(c)){i++; continue}
+    if(src.startsWith('//',i)){while(i<src.length&&src[i]!=='\n')i++; continue}
+    if(src.startsWith('/*',i)||src.startsWith("'''",i)){
+      const close=c==='/'?'*/':"'''", e=src.indexOf(close,i+close.length);
+      if(e<0) bad(c==='/'?'Comment is never closed':'Text block is never closed');
+      if(c!=='/') out.push({type:'str',v:src.slice(i+3,e),line});
+      line+=src.slice(i,e).split('\n').length-1; i=e+close.length; continue}
+    if(c==='"'||c==="'"||c==='`'){
+      let j=i+1; while(j<src.length&&src[j]!==c&&src[j]!=='\n'){if(src[j]==='\\')j++; j++}
+      if(src[j]!==c) bad('Quote is never closed');
+      out.push({type:c==='"'?'id':'str',v:src.slice(i+1,j),line}); i=j+1; continue}
+    if(src.startsWith('<>',i)){out.push({type:'rel',v:'<>',line}); i+=2; continue}
+    if('<>-'.includes(c)){out.push({type:'rel',v:c,line}); i++; continue}
+    if('{}[]():,.'.includes(c)){out.push({type:'p',v:c,line}); i++; continue}
+    word.lastIndex=i; const m=word.exec(src);
+    out.push({type:'w',v:m[0],line}); i+=m[0].length;
+  }
+  return out;
+}
+
+function parse(src){
+  const tk=tokenize(src); let p=0;
+  const tables=[], rawRefs=[], byKey={};
+  const peek=()=>tk[p], next=()=>tk[p++];
+  const isP=(v,o)=>{const t=tk[p+(o||0)]; return !!t&&t.type==='p'&&t.v===v};
+  const isW=v=>{const t=tk[p]; return !!t&&t.type==='w'&&t.v.toLowerCase()===v};
+  const fail=(m,tok)=>{const e=new Error(m); e.line=(tok||tk[p]||tk[tk.length-1]||{line:1}).line; throw e};
+  const skipNl=()=>{while(tk[p]&&tk[p].type==='nl')p++};
+  const expectP=v=>{if(!isP(v)) fail('Expected "'+v+'"'); p++};
+  const ident=()=>{const t=tk[p]; if(!t||(t.type!=='w'&&t.type!=='id')) fail('Expected a name'); p++; return t.v};
+  const dotted=()=>{const parts=[ident()];
+    while(isP('.')){p++;
+      if(isP('(')){p++; parts.push(ident()); while(isP(',')){p++; ident()} expectP(')')} // composite ref: first column only
+      else parts.push(ident())}
+    return parts};
+  const keyOf=parts=>(parts.length>1&&parts[0]==='public'?parts.slice(1):parts).join('.');
+  const skipBlock=()=>{let d=0; do{const x=next(); if(!x) fail('Missing "}"'); if(x.type==='p'&&x.v==='{')d++; if(x.type==='p'&&x.v==='}')d--}while(d>0)};
+
+  function settings(){
+    expectP('['); const out={refs:[]};
+    for(;;){
+      skipNl(); const t=peek(); if(!t) fail('Missing "]"');
+      if(isP(']')){p++; break}
+      if(isP(',')){p++; continue}
+      if(isW('ref')&&isP(':',1)){
+        p+=2; const op=next(); if(!op||op.type!=='rel') fail('Expected <, >, - or <> after "ref:"',op||t);
+        out.refs.push({op:op.v,to:dotted(),line:op.line}); continue}
+      const key=[]; let val=null, depth=0;
+      while(peek()&&!(depth===0&&(isP(',')||isP(']')))){
+        const x=next(); if(x.type==='nl') continue;
+        if(x.type==='p'&&x.v==='(')depth++; if(x.type==='p'&&x.v===')')depth--;
+        if(x.type==='p'&&x.v===':'&&val===null&&depth===0){val=''; continue}
+        if(val===null) key.push(x.v.toLowerCase()); else if(val==='') val=x.v;
+      }
+      out[key.join(' ')]=val===null?true:val;
+    }
+    return out;
+  }
+  function readType(colTok){
+    let s='', prevW=false;
+    while(peek()&&peek().type!=='nl'&&!isP('}')&&!(isP('[')&&!isP(']',1))){
+      const x=next(), w=x.type!=='p'&&x.type!=='rel'; if(w&&prevW)s+=' '; s+=x.v; prevW=w}
+    if(!s) fail('Column "'+colTok.v+'" needs a type',colTok);
+    return s;
+  }
+  function addNode(n,tok){ if(byKey[n.key]) fail('"'+n.key+'" is defined twice',tok); byKey[n.key]=n; tables.push(n) }
+
+  function parseTable(tok){
+    const key=keyOf(dotted()); let alias=null, color=null;
+    if(isW('as')){p++; alias=ident()}
+    if(isP('[')){const s=settings(); if(typeof s.headercolor==='string') color=s.headercolor}
+    skipNl(); expectP('{');
+    const t={key,title:key,alias,kind:'table',color,cols:[]};
+    for(;;){
+      skipNl(); if(!peek()) fail('Table "'+key+'" is missing "}"',tok);
+      if(isP('}')){p++; break}
+      const c=peek();
+      if(c.type==='w'&&/^(indexes|note|checks)$/i.test(c.v)&&(isP('{',1)||isP(':',1))){
+        p++; if(isP(':')){p++; next()} else skipBlock(); continue}
+      const name=ident(), type=readType(c), s=isP('[')?settings():{refs:[]};
+      t.cols.push({name,type,pk:!!(s.pk||s['primary key'])});
+      s.refs.forEach(r=>rawRefs.push({a:[key,name],op:r.op,b:r.to,line:r.line}));
+    }
+    addNode(t,tok);
+  }
+  function parseEnum(tok){
+    const key=keyOf(dotted()); skipNl(); expectP('{');
+    const t={key,title:key,alias:null,kind:'enum',color:null,cols:[]};
+    for(;;){
+      skipNl(); if(!peek()) fail('Enum "'+key+'" is missing "}"',tok);
+      if(isP('}')){p++; break}
+      t.cols.push({name:ident(),type:'',pk:false}); if(isP('['))settings();
+    }
+    addNode(t,tok);
+  }
+  function oneRef(){
+    const a=dotted(), op=next();
+    if(!op||op.type!=='rel') fail('Expected <, >, - or <> between the two columns',op);
+    const b=dotted(); if(isP('['))settings();
+    rawRefs.push({a,op:op.v,b,line:op.line});
+  }
+  function parseRef(){
+    if(!isP(':')&&!isP('{')) ident();
+    if(isP(':')){p++; oneRef(); return}
+    expectP('{');
+    for(;;){skipNl(); if(!peek()) fail('Ref block is missing "}"'); if(isP('}')){p++; break} oneRef()}
+  }
+
+  skipNl();
+  while(p<tk.length){
+    const t=next(); if(t.type!=='w') fail('Unexpected "'+t.v+'"',t);
+    const kw=t.v.toLowerCase();
+    if(kw==='table') parseTable(t);
+    else if(kw==='enum') parseEnum(t);
+    else if(kw==='ref') parseRef();
+    else if(['project','tablegroup','note','tablepartial','records'].includes(kw)){
+      while(peek()&&!isP('{'))p++; if(!peek()) fail('Expected "{" after '+t.v,t); skipBlock()}
+    else fail('Unknown keyword "'+t.v+'". Expected Table, Ref or Enum',t);
+    skipNl();
+  }
+
+  const find=k=>byKey[k]||tables.find(t=>t.alias===k);
+  const end=(parts,line)=>{
+    const bad=m=>{const e=new Error(m); e.line=line; throw e};
+    if(parts.length<2) bad('A ref needs table.column, got "'+parts.join('.')+'"');
+    const k=keyOf(parts.slice(0,-1)), t=find(k); if(!t) bad('Ref points to a table that does not exist: "'+k+'"');
+    const col=parts[parts.length-1], c=t.cols.findIndex(x=>x.name===col);
+    if(c<0) bad('Table "'+t.key+'" has no column "'+col+'"');
+    return {t:t.key,c};
+  };
+  const refs=rawRefs.map(r=>({a:end(r.a,r.line),b:end(r.b,r.line),op:r.op}));
+  return {tables,refs};
+}
+</script>
+<script id="app">
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const HEAD=34, ROW=28, PAD=12, CW=7.25, MONO='IBM Plex Mono, ui-monospace, Menlo, Consolas, monospace';
+const svg=$('svg'), src=$('src');
+
+const newId=()=>'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+let doc={id:newId(),name:'Sample: library loans',dbml:SAMPLE,pos:{}};
+let model={tables:[],refs:[]}, byKey={}, view={tx:40,ty:40,k:1}, C={};
+let pristine=true;                       // true until the viewer edits or a draft/saved diagram is opened
+
+/* ---------- drawing ---------- */
+function readColors(){
+  const cs=getComputedStyle(document.documentElement), g=n=>cs.getPropertyValue(n).trim();
+  C={bg:g('--bg'),surface:g('--surface'),ink:g('--ink'),muted:g('--muted'),line:g('--line'),head:g('--head'),accent:g('--accent'),edge:g('--edge')};
+}
+function measure(t){
+  const nameW=Math.max(0,...t.cols.map(c=>c.name.length+(c.pk?3:0))), typeW=Math.max(0,...t.cols.map(c=>c.type.length));
+  t.w=Math.ceil(Math.max(170,(nameW+typeW)*CW+PAD*2+24,t.title.length*CW*1.1+PAD*2+(t.kind==='enum'?44:0)));
+  t.h=HEAD+t.cols.length*ROW;
+}
+function headColors(t){
+  if(!t.color||!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t.color)) return [C.head,C.ink];
+  let h=t.color.slice(1); if(h.length===3) h=h.replace(/./g,'$&$&');
+  const [r,g,b]=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));
+  return [t.color,(r*299+g*587+b*114)/1000>150?'#111':'#fff'];
+}
+function nodeSVG(t){
+  const {x,y}=doc.pos[t.key], [hf,ht]=headColors(t), w=t.w;
+  let s=`<g class="node" data-key="${esc(t.key)}" transform="translate(${x} ${y})" font-family="${MONO}">`+
+    `<rect width="${w}" height="${t.h}" rx="6" fill="${C.surface}"/>`+
+    `<path d="M0 ${HEAD}V6a6 6 0 0 1 6-6H${w-6}a6 6 0 0 1 6 6V${HEAD}Z" fill="${hf}"/>`+
+    `<text x="${PAD}" y="22" font-size="13" font-weight="600" fill="${ht}">${esc(t.title)}</text>`;
+  if(t.kind==='enum') s+=`<text x="${w-PAD}" y="21" font-size="10" text-anchor="end" letter-spacing="1" fill="${ht}" opacity=".7">ENUM</text>`;
+  t.cols.forEach((c,i)=>{
+    const ry=HEAD+i*ROW;
+    s+=`<line x1="0" x2="${w}" y1="${ry}" y2="${ry}" stroke="${C.line}"/>`+
+      `<text x="${PAD}" y="${ry+18}" font-size="12" fill="${C.ink}"${c.pk?' font-weight="600"':''}>${esc(c.name)}`+
+      (c.pk?`<tspan dx="6" font-size="9" font-weight="600" fill="${C.accent}">PK</tspan>`:'')+`</text>`+
+      `<text x="${w-PAD}" y="${ry+18}" font-size="12" text-anchor="end" fill="${C.muted}">${esc(c.type)}</text>`;
+  });
+  return s+`<rect width="${w}" height="${t.h}" rx="6" fill="none" stroke="${C.line}"/></g>`;
+}
+function edgeSVG(r){
+  const A=byKey[r.a.t], B=byKey[r.b.t], pa=doc.pos[A.key], pb=doc.pos[B.key];
+  const ya=pa.y+HEAD+r.a.c*ROW+ROW/2, yb=pb.y+HEAD+r.b.c*ROW+ROW/2;
+  let sa=1, sb=1;                                    // +1 leaves from the right side, -1 from the left
+  if(pb.x>pa.x+A.w+30) sb=-1; else if(pa.x>pb.x+B.w+30) sa=-1;
+  const xa=sa>0?pa.x+A.w:pa.x, xb=sb>0?pb.x+B.w:pb.x, d=Math.max(40,Math.abs(xb-xa)/2);
+  const la=r.op==='>'||r.op==='<>'?'*':'1', lb=r.op==='<'||r.op==='<>'?'*':'1';
+  const lab=(x,y,s,t)=>`<text x="${x+s*8}" y="${y-6}" font-size="11" font-family="${MONO}" text-anchor="${s>0?'start':'end'}" fill="${C.edge}">${t}</text>`;
+  return `<path d="M${xa} ${ya}C${xa+sa*d} ${ya} ${xb+sb*d} ${yb} ${xb} ${yb}" fill="none" stroke="${C.edge}" stroke-width="1.5"/>`+
+    `<circle cx="${xa}" cy="${ya}" r="3" fill="${C.edge}"/><circle cx="${xb}" cy="${yb}" r="3" fill="${C.edge}"/>`+lab(xa,ya,sa,la)+lab(xb,yb,sb,lb);
+}
+const edgesSVG=()=>model.refs.map(edgeSVG).join('');
+const nodesSVG=()=>model.tables.map(nodeSVG).join('');
+function applyView(){
+  $('vp').setAttribute('transform',`translate(${view.tx} ${view.ty}) scale(${view.k})`);
+  const c=$('canvas'); c.style.backgroundPosition=`${view.tx}px ${view.ty}px`; c.style.backgroundSize=`${20*view.k}px ${20*view.k}px`;
+}
+function render(){
+  readColors();
+  $('edges').innerHTML=edgesSVG(); $('nodes').innerHTML=nodesSVG();
+  $('empty').hidden=model.tables.length>0; applyView();
+}
+
+/* ---------- layout ---------- */
+function arrange(){
+  const ts=model.tables;
+  if(typeof dagre==='undefined'){                    // layout library did not load: plain rows of four
+    let x=0,y=0,rowH=0; ts.forEach((t,i)=>{if(i&&i%4===0){x=0;y+=rowH+60;rowH=0} doc.pos[t.key]={x,y}; x+=t.w+80; rowH=Math.max(rowH,t.h)}); return}
+  const g=new dagre.graphlib.Graph(); g.setGraph({rankdir:'LR',nodesep:40,ranksep:100}); g.setDefaultEdgeLabel(()=>({}));
+  ts.forEach(t=>g.setNode(t.key,{width:t.w,height:t.h}));
+  model.refs.forEach(r=>{if(r.a.t!==r.b.t){ if(r.op==='>') g.setEdge(r.b.t,r.a.t); else g.setEdge(r.a.t,r.b.t)}});  // "one" side on the left
+  dagre.layout(g);
+  ts.forEach(t=>{const n=g.node(t.key); doc.pos[t.key]={x:Math.round(n.x-t.w/2),y:Math.round(n.y-t.h/2)}});
+}
+function bbox(){
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  model.tables.forEach(t=>{const p=doc.pos[t.key]; x0=Math.min(x0,p.x); y0=Math.min(y0,p.y); x1=Math.max(x1,p.x+t.w); y1=Math.max(y1,p.y+t.h)});
+  return {x:x0,y:y0,w:x1-x0,h:y1-y0};
+}
+function placeMissing(){
+  // ponytail: positions of removed or renamed tables stay in doc.pos; prune if documents get large
+  const missing=model.tables.filter(t=>!doc.pos[t.key]);
+  if(!missing.length) return;
+  if(missing.length===model.tables.length){arrange(); return}
+  const placed=model.tables.filter(t=>doc.pos[t.key]);
+  let x=Math.max(...placed.map(t=>doc.pos[t.key].x+t.w))+60, y=Math.min(...placed.map(t=>doc.pos[t.key].y));
+  missing.forEach(t=>{doc.pos[t.key]={x,y}; y+=t.h+40});
+}
+function fit(){
+  const W=svg.clientWidth, H=svg.clientHeight; if(!model.tables.length||!W||!H) return;
+  const b=bbox(), k=Math.max(.2,Math.min(1.2,(W-60)/b.w,(H-110)/b.h));
+  view={k,tx:(W-b.w*k)/2-b.x*k,ty:(H-50-b.h*k)/2-b.y*k}; applyView();
+}
+function zoomAt(cx,cy,f){
+  const k=Math.max(.2,Math.min(3,view.k*f));
+  view.tx=cx-(cx-view.tx)*k/view.k; view.ty=cy-(cy-view.ty)*k/view.k; view.k=k; applyView();
+}
+
+/* ---------- parse on edit ---------- */
+function reparse(){
+  const err=$('err');
+  try{
+    const m=parse(doc.dbml); m.tables.forEach(measure);
+    model=m; byKey={}; m.tables.forEach(t=>byKey[t.key]=t); err.hidden=true;
+  }catch(e){ err.textContent=(e.line?'Line '+e.line+': ':'')+e.message; err.hidden=false }
+  placeMissing(); render();
+}
+
+/* ---------- pointer: drag tables, pan, zoom ---------- */
+let drag=null;
+svg.addEventListener('pointerdown',e=>{
+  const n=e.target.closest('.node'); svg.setPointerCapture(e.pointerId);
+  if(n){const key=n.dataset.key, p=doc.pos[key]; drag={key,el:n,x:e.clientX,y:e.clientY,ox:p.x,oy:p.y,moved:false}}
+  else{drag={x:e.clientX,y:e.clientY,ox:view.tx,oy:view.ty}; svg.classList.add('panning')}
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  if(drag.key){
+    const p=doc.pos[drag.key]; p.x=Math.round(drag.ox+dx/view.k); p.y=Math.round(drag.oy+dy/view.k); drag.moved=true;
+    drag.el.setAttribute('transform',`translate(${p.x} ${p.y})`); $('edges').innerHTML=edgesSVG();
+  }else{view.tx=drag.ox+dx; view.ty=drag.oy+dy; applyView()}
+});
+const endDrag=()=>{ if(drag&&drag.moved) touch(); drag=null; svg.classList.remove('panning') };
+svg.addEventListener('pointerup',endDrag); svg.addEventListener('pointercancel',endDrag);
+svg.addEventListener('wheel',e=>{
+  e.preventDefault(); const r=svg.getBoundingClientRect();
+  if(e.ctrlKey||e.metaKey) zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*0.01));
+  else{view.tx-=e.deltaX; view.ty-=e.deltaY; applyView()}
+},{passive:false});
+$('zin').onclick=()=>zoomAt(svg.clientWidth/2,svg.clientHeight/2,1.25);
+$('zout').onclick=()=>zoomAt(svg.clientWidth/2,svg.clientHeight/2,0.8);
+$('fit').onclick=fit;
+$('arrange').onclick=()=>{ if(!model.tables.length) return; arrange(); render(); fit(); touch() };
+
+/* ---------- saving: draft in this browser, diagrams in the viewer's private db subtree ---------- */
+let db=null, col=null, saved=[], saveTimer=null, dirty=false, chain=Promise.resolve();
+const setStatus=t=>{$('status').textContent=t};
+function draftSave(){ try{localStorage.setItem('draft',JSON.stringify(doc))}catch(e){} }
+function touch(){
+  pristine=false; dirty=true; draftSave(); renderList();
+  if(!db) return;
+  setStatus('Unsaved changes'); clearTimeout(saveTimer); saveTimer=setTimeout(flush,1500);
+}
+function flush(){
+  clearTimeout(saveTimer); saveTimer=null; if(!db||!dirty) return;
+  dirty=false; const id=doc.id, body=JSON.parse(JSON.stringify({name:doc.name,dbml:doc.dbml,pos:doc.pos,updatedAt:Date.now()}));
+  setStatus('Saving…');
+  chain=chain.then(()=>col.doc(id).set(body)).then(
+    ()=>{ if(!dirty) setStatus('Saved') },
+    e=>{ const c=e&&e.code; setStatus(c==='quota_exceeded'?'Storage is full. Delete a diagram to save again.':
+      c==='invalid_argument'?'This diagram could not be saved. You may have view-only access.':'Save failed. Your draft is kept in this browser.') });
+}
+function renderList(){
+  const sel=$('list'); sel.hidden=!db; $('del').hidden=!db; if(!db) return;
+  const items=saved.slice(); if(!items.some(d=>d.id===doc.id)) items.unshift({id:doc.id,unsaved:true});
+  sel.textContent='';
+  items.forEach(d=>{const o=document.createElement('option'); o.value=d.id;
+    o.textContent=(d.id===doc.id?doc.name:d.name||'Untitled diagram')+(d.unsaved?' (not saved yet)':''); sel.appendChild(o)});
+  sel.value=doc.id;
+}
+function openDoc(d){
+  flush(); pristine=false;
+  doc={id:d.id,name:d.name||'Untitled diagram',dbml:d.dbml||'',pos:JSON.parse(JSON.stringify(d.pos||{}))};
+  src.value=doc.dbml; $('name').value=doc.name; model={tables:[],refs:[]}; byKey={};
+  reparse(); fit(); draftSave(); renderList();
+}
+async function initStore(){
+  if(!window.claude||!window.claude.use){setStatus('Draft is kept in this browser only.'); return}
+  const [d,u,dl]=await Promise.all([claude.use('db'),claude.use('user'),claude.use('downloads')]);
+  if(dl){
+    const save=(ext,data)=>dl.save({filename:(doc.name.replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'')||'schema')+'.'+ext,data})
+      .catch(e=>{ if(e&&e.code!=='declined') setStatus('The file could not be saved here.') });
+    $('svgOut').hidden=$('pngOut').hidden=false;
+    $('svgOut').onclick=()=>{ if(model.tables.length) save('svg',exportSVG().text) };
+    $('pngOut').onclick=()=>{ if(model.tables.length) exportPNG().then(b=>save('png',b),()=>setStatus('The PNG could not be drawn.')) };
+  }
+  const uid=u?await u.id():null;
+  if(!d||!uid){setStatus('Saving is unavailable here. Your draft is kept in this browser only.'); return}
+  db=d; col=db.collection('data/users/'+uid); renderList();
+  const slow=setTimeout(()=>setStatus("Saved diagrams can't be reached yet."),10000);
+  col.onSnapshot(s=>{
+    if(!s.metadata.fromCache){clearTimeout(slow); if($('status').textContent.startsWith('Saved diagrams')) setStatus('')}
+    saved=s.docs.map(x=>Object.assign({id:x.id},x.data())).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+    if(pristine&&saved.length) openDoc(saved[0]); else renderList();
+    // ponytail: changes to the open diagram from another tab are not merged in; last save wins
+  },()=>{clearTimeout(slow); db=null; renderList(); setStatus('Saved diagrams are unavailable. Your draft is kept in this browser only.')});
+}
+
+/* ---------- export ---------- */
+function exportSVG(){
+  readColors(); const b=bbox(), m=24, w=Math.ceil(b.w+m*2), h=Math.ceil(b.h+m*2);
+  return {w,h,text:`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${b.x-m} ${b.y-m} ${w} ${h}">`+
+    `<rect x="${b.x-m}" y="${b.y-m}" width="${w}" height="${h}" fill="${C.bg}"/>${edgesSVG()}${nodesSVG()}</svg>`};
+}
+function exportPNG(){
+  return new Promise((res,rej)=>{
+    const {w,h,text}=exportSVG(), s=Math.min(2,8000/Math.max(w,h)), img=new Image(), url=URL.createObjectURL(new Blob([text],{type:'image/svg+xml'}));
+    img.onload=()=>{const c=document.createElement('canvas'); c.width=Math.round(w*s); c.height=Math.round(h*s);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url); c.toBlob(b=>b?res(b):rej(),'image/png')};
+    img.onerror=()=>{URL.revokeObjectURL(url); rej()}; img.src=url;
+  });
+}
+
+/* ---------- controls ---------- */
+let parseTimer=null;
+src.addEventListener('input',()=>{doc.dbml=src.value; touch(); clearTimeout(parseTimer); parseTimer=setTimeout(reparse,200)});
+$('name').addEventListener('input',()=>{doc.name=$('name').value.trim()||'Untitled diagram'; touch()});
+$('list').addEventListener('change',()=>{const d=saved.find(x=>x.id===$('list').value); if(d) openDoc(d)});
+$('new').onclick=()=>{openDoc({id:newId(),name:'Untitled diagram',dbml:'Table example {\n  id int [pk]\n  name varchar\n}\n',pos:{}}); src.focus()};
+let armTimer=null;
+$('del').onclick=()=>{
+  const b=$('del');
+  if(!b.classList.contains('armed')){b.classList.add('armed'); b.textContent='Confirm delete';
+    armTimer=setTimeout(()=>{b.classList.remove('armed'); b.textContent='Delete'},3000); return}
+  clearTimeout(armTimer); b.classList.remove('armed'); b.textContent='Delete';
+  clearTimeout(saveTimer); dirty=false; const id=doc.id;
+  if(db) chain=chain.then(()=>col.doc(id).delete()).then(()=>setStatus('Deleted'),()=>setStatus('Delete failed.'));
+  const rest=saved.filter(d=>d.id!==id); saved=rest;
+  openDoc(rest[0]||{id:newId(),name:'Untitled diagram',dbml:'',pos:{}});
+};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',render);
+new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* ---------- start ---------- */
+try{const d=JSON.parse(localStorage.getItem('draft')||'null'); if(d&&d.id&&typeof d.dbml==='string'){doc={id:d.id,name:d.name||'Untitled diagram',dbml:d.dbml,pos:d.pos||{}}; pristine=false}}catch(e){}
+src.value=doc.dbml; $('name').value=doc.name;
+reparse(); requestAnimationFrame(fit);
+initStore();
+</script>
+</body>
+</html>
