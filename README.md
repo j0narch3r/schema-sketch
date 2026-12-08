@@ -14,14 +14,20 @@ This project is not affiliated with dbdiagram.io or Holistics.
 
 ## Run it
 
-**In a browser.** Open `index.html`. The page needs a network connection the first time, because it loads the dagre layout library and the fonts from a CDN. In this mode the app keeps one draft in browser storage. The diagram list, Delete, and the SVG/PNG export buttons are hidden.
+**In a browser.** Open `index.html`. The page needs a network connection the first time, because it loads the dagre layout library and the fonts from a CDN. Diagrams autosave to the storage of that browser, so they stay on that browser and that computer.
 
-**As a Claude artifact.** Give `index.html` to Claude and ask it to publish the file as an artifact with the `db`, `user` and `downloads` capabilities. In this mode the app also has:
+**As a Claude artifact.** Give `index.html` to Claude and ask it to publish the file as an artifact with the `db`, `user` and `downloads` capabilities. Diagrams autosave to storage that is private to each signed-in viewer of that artifact.
 
-- a list of saved diagrams, private to each signed-in viewer, with autosave
-- Save SVG and Save PNG buttons
+Both modes have the same controls: a list of saved diagrams, New, Delete, Save SVG and Save PNG.
 
-Saved diagrams belong to one artifact and one account. They do not move to another copy of the app.
+## Move diagrams between copies
+
+Saved diagrams belong to one copy of the app. To move a diagram to another browser, another computer or another Claude account:
+
+1. Press **Export**. The app saves a `.json` file with the diagram name, the DBML text and the table positions.
+2. In the other copy, press **Import** and choose that file.
+
+Import always adds a new diagram and never overwrites one. Import also accepts a plain DBML text file, which gets an automatic layout.
 
 ## Supported DBML
 
@@ -43,7 +49,7 @@ Known limits:
 
 The app is in `index.html`, in two script blocks:
 
-- `parser` holds the tokenizer, the DBML parser and the sample schema.
+- `parser` holds the tokenizer, the DBML parser, the import reader and the sample schema.
 - `app` holds drawing, layout, pointer handling, saving and export.
 
 Run the parser test with Node:
@@ -52,15 +58,14 @@ Run the parser test with Node:
 node check.js
 ```
 
-The test parses the sample schema and a harder schema, checks the line numbers of three syntax errors, and checks that the `app` script has no syntax error. It does not test the user interface.
+The test parses the sample schema and a harder schema, checks the line numbers of three syntax errors, checks the import reader, and checks that the `app` script has no syntax error. It does not test the user interface.
 
 ## Status
 
 This is an early version. Planned next steps:
 
-1. Multiple saved diagrams and file export when the page runs outside Claude.
-2. Export and import of a diagram as a file, including table positions.
-3. Local copies of dagre and the fonts, so the page works offline.
+1. Local copies of dagre and the fonts, so the page works offline.
+2. Installation from the browser as a desktop app.
 
 ## License
 

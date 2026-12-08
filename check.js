@@ -4,7 +4,15 @@ const assert = require("assert");
 const h = require("fs").readFileSync(__dirname + "/index.html", "utf8");
 const g = id => h.match(new RegExp('<script id="' + id + '">([\\s\\S]*?)</script>'))[1];
 new Function(g("app")); // syntax check only
-const { parse, SAMPLE } = new Function(g("parser") + ";return {parse,SAMPLE}")();
+const { parse, SAMPLE, readImport } = new Function(g("parser") + ";return {parse,SAMPLE,readImport}")();
+
+// Import: an export file keeps valid positions and drops bad ones; plain text is DBML; other JSON is refused.
+assert.deepStrictEqual(
+  readImport('{"name":" Shop ","dbml":"Table a { id int }","pos":{"a":{"x":1,"y":2},"b":{"x":"1","y":2},"__proto__":{"x":1,"y":1}}}', "f.json"),
+  { name: "Shop", dbml: "Table a { id int }", pos: { a: { x: 1, y: 2 } } });
+assert.deepStrictEqual(readImport("Table a { id int }", "shop.dbml"), { name: "shop", dbml: "Table a { id int }", pos: {} });
+assert.strictEqual(readImport('{"rows":[1,2]}', "data.json"), null);
+assert.strictEqual(readImport("[]", "data.json"), null);
 
 const m = parse(SAMPLE);
 assert.strictEqual(m.tables.length, 5);

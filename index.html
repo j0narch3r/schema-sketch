@@ -65,9 +65,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   <select id="list" aria-label="Open a saved diagram" hidden></select>
   <input id="name" aria-label="Diagram name" maxlength="80" autocomplete="off">
   <button id="new" type="button">New</button>
+  <button id="sample" type="button" title="Open the sample library schema as a new diagram">Sample</button>
+  <button id="imp" type="button" title="Open an exported diagram file or a DBML text file">Import</button>
+  <input id="impFile" type="file" accept=".json,.dbml,.txt,application/json,text/plain" hidden>
   <button id="del" type="button" hidden>Delete</button>
   <span class="grow"></span>
   <span id="status" role="status"></span>
+  <button id="jsonOut" type="button" hidden title="Save this diagram as a file that Import can open later">Export</button>
   <button id="svgOut" type="button" hidden>Save SVG</button>
   <button id="pngOut" type="button" hidden>Save PNG</button>
 </div>
@@ -275,6 +279,18 @@ function parse(src){
   const refs=rawRefs.map(r=>({a:end(r.a,r.line),b:end(r.b,r.line),op:r.op}));
   return {tables,refs};
 }
+
+// Turns the text of an imported file into {name, dbml, pos}.
+// Accepts a Schema Sketch export (JSON) or plain DBML text. Returns null for any other JSON.
+function readImport(text, filename){
+  const base=String(filename||'').replace(/\.[^.]*$/,'').slice(0,80)||'Imported diagram';
+  let j; try{j=JSON.parse(text)}catch(e){return {name:base,dbml:text,pos:{}}}
+  if(!j||typeof j!=='object'||typeof j.dbml!=='string') return null;
+  const pos={};
+  if(j.pos&&typeof j.pos==='object') for(const k of Object.keys(j.pos)){
+    const p=j.pos[k]; if(k!=='__proto__'&&p&&Number.isFinite(p.x)&&Number.isFinite(p.y)) pos[k]={x:p.x,y:p.y}}
+  return {name:(typeof j.name==='string'&&j.name.trim().slice(0,80))||base,dbml:j.dbml,pos};
+}
 </script>
 <script id="app">
 const $=id=>document.getElementById(id);
@@ -413,9 +429,26 @@ $('zout').onclick=()=>zoomAt(svg.clientWidth/2,svg.clientHeight/2,0.8);
 $('fit').onclick=fit;
 $('arrange').onclick=()=>{ if(!model.tables.length) return; arrange(); render(); fit(); touch() };
 
-/* ---------- saving: draft in this browser, diagrams in the viewer's private db subtree ---------- */
-let db=null, col=null, saved=[], saveTimer=null, dirty=false, chain=Promise.resolve();
+/* ---------- saving ----------
+   As a Claude artifact: diagrams go to the viewer's private db subtree.
+   Anywhere else: diagrams go to this browser's localStorage, through localCol(), which has the same small interface. */
+let db=null, col=null, dl=null, where='', saved=[], saveTimer=null, dirty=false, chain=Promise.resolve();
 const setStatus=t=>{$('status').textContent=t};
+function localCol(){
+  // ponytail: one localStorage key holds every diagram (about 5 MB in most browsers); move to IndexedDB if that fills up
+  const KEY='diagrams'; let cb=null;
+  const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){return {}}};
+  const emit=()=>{ if(!cb) return; const m=read(); cb({metadata:{fromCache:false},docs:Object.keys(m).map(id=>({id,data:()=>m[id]}))}) };
+  const write=m=>{localStorage.setItem(KEY,JSON.stringify(m)); emit()};
+  return {onSnapshot:f=>{cb=f; emit()},
+    doc:id=>({set:async body=>{const m=read(); m[id]=body; write(m)}, delete:async()=>{const m=read(); delete m[id]; write(m)}})};
+}
+const fileName=ext=>(doc.name.replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'')||'schema')+'.'+ext;
+function saveFile(ext,data){
+  if(dl) return dl.save({filename:fileName(ext),data}).catch(e=>{ if(e&&e.code!=='declined') setStatus('The file could not be saved here.') });
+  const a=document.createElement('a'), url=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));
+  a.href=url; a.download=fileName(ext); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function draftSave(){ try{localStorage.setItem('draft',JSON.stringify(doc))}catch(e){} }
 function touch(){
   pristine=false; dirty=true; draftSave(); renderList();
@@ -427,7 +460,7 @@ function flush(){
   dirty=false; const id=doc.id, body=JSON.parse(JSON.stringify({name:doc.name,dbml:doc.dbml,pos:doc.pos,updatedAt:Date.now()}));
   setStatus('Saving…');
   chain=chain.then(()=>col.doc(id).set(body)).then(
-    ()=>{ if(!dirty) setStatus('Saved') },
+    ()=>{ if(!dirty) setStatus('Saved'+where) },
     e=>{ const c=e&&e.code; setStatus(c==='quota_exceeded'?'Storage is full. Delete a diagram to save again.':
       c==='invalid_argument'?'This diagram could not be saved. You may have view-only access.':'Save failed. Your draft is kept in this browser.') });
 }
@@ -446,18 +479,21 @@ function openDoc(d){
   reparse(); fit(); draftSave(); renderList();
 }
 async function initStore(){
-  if(!window.claude||!window.claude.use){setStatus('Draft is kept in this browser only.'); return}
-  const [d,u,dl]=await Promise.all([claude.use('db'),claude.use('user'),claude.use('downloads')]);
-  if(dl){
-    const save=(ext,data)=>dl.save({filename:(doc.name.replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'')||'schema')+'.'+ext,data})
-      .catch(e=>{ if(e&&e.code!=='declined') setStatus('The file could not be saved here.') });
-    $('svgOut').hidden=$('pngOut').hidden=false;
-    $('svgOut').onclick=()=>{ if(model.tables.length) save('svg',exportSVG().text) };
-    $('pngOut').onclick=()=>{ if(model.tables.length) exportPNG().then(b=>save('png',b),()=>setStatus('The PNG could not be drawn.')) };
+  const cl=window.claude&&window.claude.use?window.claude:null;
+  const [d,u,down]=cl?await Promise.all([cl.use('db'),cl.use('user'),cl.use('downloads')]):[null,null,null];
+  dl=down;
+  if(dl||!cl){                                       // inside Claude a file can only be saved through the downloads capability
+    $('svgOut').hidden=$('pngOut').hidden=$('jsonOut').hidden=false;
+    $('svgOut').onclick=()=>{ if(model.tables.length) saveFile('svg',exportSVG().text) };
+    $('pngOut').onclick=()=>{ if(model.tables.length) exportPNG().then(b=>saveFile('png',b),()=>setStatus('The PNG could not be drawn.')) };
+    $('jsonOut').onclick=()=>saveFile('json',JSON.stringify({app:'schema-sketch',version:1,name:doc.name,dbml:doc.dbml,pos:doc.pos},null,2));
   }
-  const uid=u?await u.id():null;
-  if(!d||!uid){setStatus('Saving is unavailable here. Your draft is kept in this browser only.'); return}
-  db=d; col=db.collection('data/users/'+uid); renderList();
+  if(cl){
+    const uid=u?await u.id():null;
+    if(!d||!uid){setStatus('Saving is unavailable here. Your draft is kept in this browser only.'); return}
+    db=d; col=db.collection('data/users/'+uid);
+  }else{ db={}; col=localCol(); where=' in this browser' }
+  renderList();
   const slow=setTimeout(()=>setStatus("Saved diagrams can't be reached yet."),10000);
   col.onSnapshot(s=>{
     if(!s.metadata.fromCache){clearTimeout(slow); if($('status').textContent.startsWith('Saved diagrams')) setStatus('')}
@@ -488,6 +524,15 @@ src.addEventListener('input',()=>{doc.dbml=src.value; touch(); clearTimeout(pars
 $('name').addEventListener('input',()=>{doc.name=$('name').value.trim()||'Untitled diagram'; touch()});
 $('list').addEventListener('change',()=>{const d=saved.find(x=>x.id===$('list').value); if(d) openDoc(d)});
 $('new').onclick=()=>{openDoc({id:newId(),name:'Untitled diagram',dbml:'Table example {\n  id int [pk]\n  name varchar\n}\n',pos:{}}); src.focus()};
+$('sample').onclick=()=>{openDoc({id:newId(),name:'Sample: library loans',dbml:SAMPLE,pos:{}}); touch()};   // touch() saves it, so New cannot lose it
+$('imp').onclick=()=>$('impFile').click();
+$('impFile').addEventListener('change',async()=>{
+  const f=$('impFile').files[0]; $('impFile').value=''; if(!f) return;
+  if(f.size>1e6){setStatus('That file is too large to import (limit 1 MB).'); return}
+  let d=null; try{d=readImport(await f.text(),f.name)}catch(e){}
+  if(!d){setStatus('That file is not a Schema Sketch export or DBML text.'); return}
+  openDoc(Object.assign({id:newId()},d)); touch(); if(!db) setStatus('Imported');   // imported as a new diagram; nothing is overwritten
+});
 let armTimer=null;
 $('del').onclick=()=>{
   const b=$('del');
