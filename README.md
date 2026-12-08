@@ -1,0 +1,67 @@
+# Schema Sketch
+
+Schema Sketch draws an entity-relationship diagram from [DBML](https://dbml.dbdiagram.io/docs/) text. You write the schema on the left and the diagram updates on the right. The whole app is one HTML file with no build step and no server.
+
+This project is not affiliated with dbdiagram.io or Holistics.
+
+## Features
+
+- Live diagram while you type. A syntax error shows its line number, and the last valid diagram stays on screen.
+- Drag tables to move them. Drag the background or scroll to pan. Pinch or Ctrl/Cmd-scroll to zoom.
+- Auto-arrange and Fit buttons.
+- Relationship lines connect the exact columns and are labelled `1` and `*` at each end.
+- Light and dark themes that follow the system setting.
+
+## Run it
+
+**In a browser.** Open `index.html`. The page needs a network connection the first time, because it loads the dagre layout library and the fonts from a CDN. In this mode the app keeps one draft in browser storage. The diagram list, Delete, and the SVG/PNG export buttons are hidden.
+
+**As a Claude artifact.** Give `index.html` to Claude and ask it to publish the file as an artifact with the `db`, `user` and `downloads` capabilities. In this mode the app also has:
+
+- a list of saved diagrams, private to each signed-in viewer, with autosave
+- Save SVG and Save PNG buttons
+
+Saved diagrams belong to one artifact and one account. They do not move to another copy of the app.
+
+## Supported DBML
+
+| Element | Support |
+| --- | --- |
+| `Table` | Name, schema prefix, alias (`as`), `headercolor` |
+| Columns | Name, type, `pk` / `primary key`, inline `ref:` |
+| `Ref` | Short form and block form, with `<`, `>`, `-`, `<>` |
+| `Enum` | Drawn as a box that lists the values |
+| `Project`, `TableGroup`, `Note`, `indexes`, `checks`, `records` | Accepted and ignored |
+
+Known limits:
+
+- A composite ref such as `a.(x, y)` draws a line to the first column only.
+- There is no SQL import or export.
+- The editor is a plain text area with no syntax highlighting.
+
+## Development
+
+The app is in `index.html`, in two script blocks:
+
+- `parser` holds the tokenizer, the DBML parser and the sample schema.
+- `app` holds drawing, layout, pointer handling, saving and export.
+
+Run the parser test with Node:
+
+```sh
+node check.js
+```
+
+The test parses the sample schema and a harder schema, checks the line numbers of three syntax errors, and checks that the `app` script has no syntax error. It does not test the user interface.
+
+## Status
+
+This is an early version. Planned next steps:
+
+1. Multiple saved diagrams and file export when the page runs outside Claude.
+2. Export and import of a diagram as a file, including table positions.
+3. Local copies of dagre and the fonts, so the page works offline.
+
+## License
+
+No license has been chosen yet. Until one is added, all rights are reserved.
