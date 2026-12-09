@@ -355,7 +355,12 @@ function mark(){
 // Red: the text does not parse, so the diagram is the last version that worked. A note is a button that goes to its line.
 const note=(line,text,cls)=>'<li'+(cls?' class="'+cls+'"':'')+'><button type="button" data-line="'+(line||1)+'">'+(line?'Line '+line+': ':'')+esc(text)+'</button></li>';
 const caretLine=()=>src.value.slice(0,src.selectionStart).split('\n').length;
-function goLine(n){ const i=src.value.split('\n').slice(0,n-1).join('\n').length+(n>1?1:0); src.focus(); src.setSelectionRange(i,i); mark() }
+function goLine(n){
+  const i=src.value.split('\n').slice(0,n-1).join('\n').length+(n>1?1:0);
+  src.focus({preventScroll:true}); src.setSelectionRange(i,i);
+  // The editor box scrolls, the textarea inside it does not, so the browser will not bring the caret into view by itself.
+  ed.scrollTop=Math.max(0,TOP+(n-1)*LH-ed.clientHeight/3); ed.scrollLeft=0; ed.scrollIntoView({block:'nearest'}); mark();
+}
 // A half-typed line is not a mistake yet. An error waits until the caret leaves the line being typed,
 // the editor loses focus, or typing stops for 2 seconds.
 let err=null, held=false, editLine=0, idle=0;

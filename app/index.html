@@ -34,7 +34,7 @@ body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);fo
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-block:8px;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
   background:var(--surface);border-bottom:1px solid var(--line)}
-.brand{font-weight:600;font-size:14px;letter-spacing:.01em;margin-right:4px}
+.brand{color:inherit;text-decoration:none;font-weight:600;font-size:14px;letter-spacing:.01em;margin-right:4px}
 .grow{flex:1;min-width:0}
 #status{margin-left:4px}
 /* Icon buttons on the right of the toolbar. */
@@ -142,7 +142,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 
 <div class="bar">
   <!-- Toolbar. Left: the File menu, then which schema is open. Right: icon buttons for Find, Warnings and the theme. -->
-  <span class="brand">Schema Sketch</span>
+  <a class="brand" href="../index.html" title="About Schema Sketch">Schema Sketch</a>
   <button id="fileBtn" type="button" popovertarget="fileMenu" aria-haspopup="menu">File <span aria-hidden="true">▾</span></button>
   <div id="fileMenu" class="menu" popover role="menu" aria-label="File">
     <button id="new" class="row" type="button" role="menuitem"><span>New schema</span></button>
@@ -491,14 +491,26 @@ function zoomAt(cx,cy,f){
 
 /* ---------- parse on edit ---------- */
 let errLine=0, warns=[];                 // line of the syntax error (0 for none), and the model-check warnings
+// A half-typed line is not a mistake yet. A syntax error waits until the caret leaves the line being typed,
+// the editor loses focus, or typing stops for 2 seconds. Until then the last warnings stay.
+let pendErr=null, errShown=false, held=false, editLine=0, idleTimer=0;
+const caretLine=()=>src.value.slice(0,src.selectionStart).split('\n').length;
+function showErr(){
+  if(!pendErr||errShown) return;
+  const err=$('err');
+  if(held&&document.activeElement===src&&caretLine()===editLine){ err.hidden=true; errLine=0; return }
+  held=false; errShown=true; warns=[];
+  err.textContent=(pendErr.line?'Line '+pendErr.line+': ':'')+pendErr.message; err.hidden=false; errLine=pendErr.line||0;
+  paint(); renderLint();
+}
 function reparse(){
   const err=$('err');
   try{
     const m=parse(doc.dbml); linkRefs(m); m.tables.forEach(measure);
-    model=m; byKey={}; m.tables.forEach(t=>byKey[t.key]=t); err.hidden=true; errLine=0;
+    model=m; byKey={}; m.tables.forEach(t=>byKey[t.key]=t); err.hidden=true; errLine=0; pendErr=null;
     if(focus&&!byKey[focus]) focus=null;
     warns=lint(m);
-  }catch(e){ err.textContent=(e.line?'Line '+e.line+': ':'')+e.message; err.hidden=false; errLine=e.line||0; warns=[] }
+  }catch(e){ pendErr=e; errShown=false; showErr() }
   placeMissing(); render(); paint(); renderLint();
 }
 
@@ -759,7 +771,9 @@ function exportPNG(){
 
 /* ---------- controls ---------- */
 let parseTimer=null;
-src.addEventListener('input',()=>{paint(); doc.dbml=src.value; touch(); clearTimeout(parseTimer); parseTimer=setTimeout(reparse,200)});
+src.addEventListener('input',()=>{paint(); doc.dbml=src.value; touch(); clearTimeout(parseTimer); parseTimer=setTimeout(reparse,200);
+  editLine=caretLine(); held=true; clearTimeout(idleTimer); idleTimer=setTimeout(()=>{held=false; showErr()},2000)});
+document.addEventListener('selectionchange',showErr); src.addEventListener('blur',showErr);
 
 /* Syntax colours. One regular expression finds, in this order: comments, strings, block keywords at the start of a line,
    setting words inside [ ], and the type of a column (the second word on an indented line).
