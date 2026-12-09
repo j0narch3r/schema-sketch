@@ -90,4 +90,8 @@ const lineOf =s => { try { parse(s); } catch (e) { return e.line; } };
 assert.strictEqual(lineOf("Table a {\n id\n}"), 2);
 assert.strictEqual(lineOf("Table a { id int }\nRef: a.id > b.id"), 2);
 assert.strictEqual(lineOf("Tabel a {}"), 1);
+// The page must work offline: every file it loads is local and present.
+const page = fs.readFileSync(__dirname + "/index.html", "utf8");
+assert.deepStrictEqual((page.match(/https?:\/\/[^\s"'`)<]+/g) || []).filter(u => !u.includes("www.w3.org")), []);
+for (const m of page.matchAll(/(?:src="|url\()((?:vendor|sample_schemas)\/[^")]+)/g)) assert.ok(fs.existsSync(__dirname + "/" + m[1]), m[1]);
 console.log("ok");

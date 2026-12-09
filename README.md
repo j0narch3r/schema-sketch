@@ -14,13 +14,16 @@ This project is not affiliated with dbdiagram.io or Holistics.
 - Hold the pointer over a table to highlight its relationships. Click a table to jump to its definition in the editor.
 - Export as a schema file, PostgreSQL statements, an SVG image or a PNG image.
 - Save schemas as files in a folder that you choose (Chrome and Edge).
+- An editor with syntax colours. The Tab key indents, and Shift+Tab removes the indent. Press Escape and then Tab to leave the editor with the keyboard. Typing `{` also writes the closing `}`, and Enter between the two opens an indented line. Enter keeps the indent of the current line.
+- A divider between the editor and the diagram that you can drag. Double-click it to reset the width.
+- No network connection needed. The fonts and the layout library are files in the `vendor` folder.
 - Light and dark themes that follow the system setting.
 
 ## Run it
 
-**In a browser.** Open `index.html`. The page needs a network connection the first time, because it loads the dagre layout library and the fonts from a CDN. Diagrams autosave to the storage of that browser, so they stay on that browser and that computer.
+**In a browser.** Open `index.html`. Keep the `vendor` and `sample_schemas` folders next to it, because the page loads files from both. It needs no network connection. Diagrams autosave to the storage of that browser, so they stay on that browser and that computer.
 
-**As a Claude artifact.** Give `index.html` to Claude and ask it to publish the file as an artifact with the `db`, `user` and `downloads` capabilities. Diagrams autosave to storage that is private to each signed-in viewer of that artifact.
+**As a Claude artifact.** Give `index.html`, the `vendor` folder and `sample_schemas/samples.js` to Claude and ask it to publish them as an artifact with the `db`, `user` and `downloads` capabilities. Diagrams autosave to storage that is private to each signed-in viewer of that artifact.
 
 Both modes have the same controls: the Schemas menu, New, Import, Delete and the Export menu.
 
@@ -95,7 +98,7 @@ Known limits:
 
 - A composite ref such as `a.(x, y)` draws a line to the first column only.
 - There is no SQL import.
-- The editor is a plain text area with no syntax highlighting.
+- The syntax colours come from pattern matching, so a column named `ref` or `table` is coloured as a keyword.
 
 ## Development
 
@@ -116,8 +119,14 @@ The test parses the sample schema and a harder schema, checks the line numbers o
 
 This is an early version. Planned next steps:
 
-1. Local copies of dagre and the fonts, so the page works offline.
-2. Installation from the browser as a desktop app.
+1. Installation from the browser as a desktop app.
+
+## Third-party files
+
+The `vendor` folder holds files from other projects, each with its own license:
+
+- `dagre.min.js` is dagre 0.8.5, under the MIT license (`vendor/dagre.LICENSE`).
+- `fonts/` holds IBM Plex Sans and IBM Plex Mono, Latin characters only, under the SIL Open Font License 1.1 (`vendor/fonts/OFL.txt`).
 
 ## License
 

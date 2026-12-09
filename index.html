@@ -6,24 +6,27 @@
 <title>Schema Sketch</title>
 <meta name="claude:search" content="Schema Sketch draws an entity-relationship diagram from DBML text. You write tables, columns and refs in an editor on the left, and a diagram of draggable table boxes with relationship lines updates on the right. You can save several diagrams, export one as SVG, PNG or a JSON file, and import it again. It is a database schema designer, also called an ER diagram tool or database diagram editor.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
 /* Base reset. The Claude artifact host adds the same rules; they are repeated here so the file also runs on its own. */
 body{margin:0}
 [hidden]{display:none!important}
+/* Fonts and the layout library are local files in vendor/, so the page works with no network. Latin characters only. */
+@font-face{font-family:"IBM Plex Sans";font-weight:400 600;font-display:swap;src:url(vendor/fonts/plex-sans.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-display:swap;src:url(vendor/fonts/plex-mono-400.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:600;font-display:swap;src:url(vendor/fonts/plex-mono-600.woff2) format("woff2")}
 /* Layout: one-screen tool. Toolbar on top, DBML editor left, pannable diagram canvas right; stacks on phones. */
 :root{
   --bg:#eef1f6; --surface:#ffffff; --ink:#18212f; --muted:#5d6b82; --line:#d3dae6;
-  --head:#e6ecf6; --accent:#2456d6; --edge:#74829a; --dot:#c9d1df; --danger:#b3261e;
+  --head:#e6ecf6; --accent:#2456d6; --edge:#74829a; --dot:#c9d1df; --danger:#b3261e; --str:#1a7a4c; --type:#8a4fb8;
   --ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
   --bg:#0f141c; --surface:#171f2a; --ink:#e6ebf3; --muted:#93a0b5; --line:#2b3646;
-  --head:#222e3f; --accent:#7da2ff; --edge:#7c8aa1; --dot:#263142; --danger:#ff8a80; color-scheme:dark } }
+  --head:#222e3f; --accent:#7da2ff; --edge:#7c8aa1; --dot:#263142; --danger:#ff8a80; --str:#7fd4a4; --type:#c9a0f0; color-scheme:dark } }
 :root[data-theme="dark"]{
   --bg:#0f141c; --surface:#171f2a; --ink:#e6ebf3; --muted:#93a0b5; --line:#2b3646;
-  --head:#222e3f; --accent:#7da2ff; --edge:#7c8aa1; --dot:#263142; --danger:#ff8a80; color-scheme:dark }
+  --head:#222e3f; --accent:#7da2ff; --edge:#7c8aa1; --dot:#263142; --danger:#ff8a80; --str:#7fd4a4; --type:#c9a0f0; color-scheme:dark }
 
 html,body{height:100%}
 body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:13px;overflow:hidden}
@@ -50,10 +53,19 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .row[aria-checked="true"]{color:var(--accent);font-weight:600}
 #del.armed{color:var(--danger);border-color:var(--danger)}
 
-.work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(260px,34%) 1fr}
-.edit{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--line);background:var(--surface)}
-#src{flex:1;min-height:0;resize:none;border:0;border-radius:0;outline:0;white-space:pre;overflow:auto;tab-size:2;
-  padding:14px 16px;padding-left:max(16px,env(safe-area-inset-left,0px));font:13px/1.55 var(--mono)}
+.work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(260px,var(--split,34%)) 5px 1fr}
+.edit{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--surface)}
+/* Syntax colours: the textarea holds the text and the caret, and a <pre> with the same metrics is drawn on top of it.
+   The text of the textarea is transparent while colours are on, so the two copies must never differ in font or padding. */
+.code{flex:1;min-height:0;position:relative;display:flex}
+#src,#hl code{white-space:pre;tab-size:2;padding:14px 16px;padding-left:max(16px,env(safe-area-inset-left,0px));font:13px/1.55 var(--mono);letter-spacing:0}
+#src{flex:1;min-width:0;min-height:0;resize:none;border:0;border-radius:0;outline:0;overflow:auto;margin:0;background:transparent}
+.code.on #src{color:transparent;caret-color:var(--ink)}
+#hl{position:absolute;inset:0;margin:0;overflow:hidden;pointer-events:none;color:var(--ink)}
+#hl code{display:block;width:max-content}
+.hc{color:var(--muted)} .hk{color:var(--accent)} .hs{color:var(--str)} .ht,.ha{color:var(--type)}
+#split{cursor:col-resize;background:var(--line);touch-action:none}
+#split:hover,#split:focus-visible,#split.drag{background:var(--accent);outline:0}
 #src:focus-visible{outline:0;box-shadow:inset 0 2px 0 var(--accent)}
 #err{border-top:1px solid var(--line);color:var(--danger);font:12px/1.4 var(--mono);padding:8px 16px;padding-left:max(16px,env(safe-area-inset-left,0px));overflow-wrap:anywhere}
 .canvas{position:relative;min-width:0;min-height:0;overflow:hidden;background-color:var(--bg);background-image:radial-gradient(var(--dot) 1px,transparent 1.3px)}
@@ -64,11 +76,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #svg.hl .edge:not(.on){opacity:.15}
 .edge.on path{stroke:var(--accent);stroke-width:2.5px}
 .edge.on circle,.edge.on text{fill:var(--accent)}
+#tip{position:absolute;z-index:2;max-width:300px;padding:6px 9px;border-radius:6px;background:var(--ink);color:var(--bg);
+  font:12px/1.45 var(--ui);white-space:pre-line;pointer-events:none}
 #empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);padding:16px;text-align:center;pointer-events:none}
 .tools{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:12px;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
 @media (max-width:720px){
   .work{grid-template-columns:1fr;grid-template-rows:38% 1fr}
-  .edit{border-right:0;border-bottom:1px solid var(--line)}
+  .edit{border-bottom:1px solid var(--line)}
+  #split{display:none}
 }
 </style>
 </head>
@@ -95,12 +110,18 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 </div>
 <div class="work">
   <div class="edit">
-    <textarea id="src" aria-label="DBML source" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <div class="code" id="code">
+      <textarea id="src" aria-label="DBML source" aria-describedby="srcHelp" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <pre id="hl" aria-hidden="true"><code></code></pre>
+    </div>
+    <span id="srcHelp" hidden>Tab indents. Press Escape and then Tab to leave the editor.</span>
     <div id="err" role="alert" hidden></div>
   </div>
+  <div id="split" role="separator" aria-orientation="vertical" aria-label="Resize the editor" tabindex="0" title="Drag to resize. Double-click to reset."></div>
   <div class="canvas" id="canvas">
     <svg id="svg" xmlns="http://www.w3.org/2000/svg" aria-label="Schema diagram"><g id="vp"><g id="edges"></g><g id="nodes"></g></g></svg>
     <div id="empty" hidden>Write a Table block in the editor to draw it here.</div>
+    <div id="tip" role="tooltip" hidden></div>
     <div class="tools">
       <button id="arrange" type="button">Auto-arrange</button>
       <button id="fit" type="button">Fit</button>
@@ -110,7 +131,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/dagre/0.8.5/dagre.min.js"></script>
+<script src="vendor/dagre.min.js"></script>
 <script id="parser">
 // DBML subset parser: Table (alias, headercolor, column settings, inline ref), Ref (short and block form), Enum.
 // Project / TableGroup / Note / indexes blocks are skipped.
@@ -416,10 +437,13 @@ function nodeSVG(t){
   if(t.kind==='enum') s+=`<text x="${w-PAD}" y="21" font-size="10" text-anchor="end" letter-spacing="1" fill="${ht}" opacity=".7">ENUM</text>`;
   t.cols.forEach((c,i)=>{
     const ry=HEAD+i*ROW;
+    // The whole row is the hover target for the constraint tooltip. The clear rect makes the empty part of the row count too.
+    const tip=c.tags.map(g=>g.text+'  '+g.tip).join('\n');
     s+=`<line x1="0" x2="${w}" y1="${ry}" y2="${ry}" stroke="${C.line}"/>`+
+      `<g${tip?` data-tip="${esc(tip)}"`:''}><rect y="${ry}" width="${w}" height="${ROW}" fill="${C.surface}" fill-opacity="0"/>`+
       `<text x="${PAD}" y="${ry+18}" font-size="12" fill="${C.ink}"${c.tags.some(g=>g.text==='PK')?' font-weight="600"':''}>${esc(c.name)}`+
-      c.tags.map(g=>`<tspan dx="6" font-size="9" font-weight="600" fill="${g.accent?C.accent:C.muted}">${g.text}<title>${esc(g.tip)}</title></tspan>`).join('')+`</text>`+
-      `<text x="${w-PAD}" y="${ry+18}" font-size="12" text-anchor="end" fill="${C.muted}">${esc(c.type)}</text>`;
+      c.tags.map(g=>`<tspan dx="6" font-size="9" font-weight="600" fill="${g.accent?C.accent:C.muted}">${g.text}</tspan>`).join('')+`</text>`+
+      `<text x="${w-PAD}" y="${ry+18}" font-size="12" text-anchor="end" fill="${C.muted}">${esc(c.type)}</text></g>`;
   });
   return s+`<rect width="${w}" height="${t.h}" rx="6" fill="none" stroke="${C.line}"/></g>`;
 }
@@ -515,8 +539,19 @@ svg.addEventListener('pointerdown',e=>{
   if(n){const key=n.dataset.key, p=doc.pos[key]; drag={key,el:n,x:e.clientX,y:e.clientY,ox:p.x,oy:p.y,moved:false}}
   else{drag={x:e.clientX,y:e.clientY,ox:view.tx,oy:view.ty}; svg.classList.add('panning')}
 });
+function showTip(e){
+  // Constraint tooltip: follows the pointer over any column row that has tags.
+  const tip=$('tip'), row=e&&e.target.closest?e.target.closest('[data-tip]'):null;
+  if(!row){tip.hidden=true; return}
+  const box=$('canvas').getBoundingClientRect();
+  tip.textContent=row.dataset.tip; tip.hidden=false;
+  tip.style.left=Math.max(8,Math.min(e.clientX-box.left+14,box.width-tip.offsetWidth-8))+'px';
+  tip.style.top=Math.min(e.clientY-box.top+18,box.height-tip.offsetHeight-8)+'px';
+}
+svg.addEventListener('pointerdown',()=>showTip(null));
 svg.addEventListener('pointermove',e=>{
-  if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  if(!drag){showTip(e); return}
+  const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
   if(drag.key){
     if(!drag.moved&&Math.hypot(dx,dy)<4) return;      // a press that barely moves is a click, not a drag
     const p=doc.pos[drag.key]; p.x=Math.round(drag.ox+dx/view.k); p.y=Math.round(drag.oy+dy/view.k); drag.moved=true;
@@ -529,7 +564,7 @@ const endDrag=e=>{
 };
 svg.addEventListener('pointerup',endDrag); svg.addEventListener('pointercancel',endDrag);
 svg.addEventListener('pointerover',e=>{ if(drag) return; const n=e.target.closest('.node'); setHL(n?n.dataset.key:null) });
-svg.addEventListener('pointerleave',()=>{ if(!drag) setHL(null) });
+svg.addEventListener('pointerleave',()=>{ showTip(null); if(!drag) setHL(null) });
 svg.addEventListener('wheel',e=>{
   e.preventDefault(); const r=svg.getBoundingClientRect();
   if(e.ctrlKey||e.metaKey) zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*0.01));
@@ -699,7 +734,7 @@ function openDoc(d){
   flush(); pristine=false;
   doc={id:d.id,name:d.name||'Untitled diagram',dbml:d.dbml||'',pos:JSON.parse(JSON.stringify(d.pos||{}))};
   if(d.sample) doc.sample=true;
-  src.value=doc.dbml; $('name').value=doc.name; model={tables:[],refs:[]}; byKey={};
+  src.value=doc.dbml; paint(); $('name').value=doc.name; model={tables:[],refs:[]}; byKey={};
   reparse(); fit(); draftSave(); renderList();
 }
 async function initStore(){
@@ -736,7 +771,87 @@ function exportPNG(){
 
 /* ---------- controls ---------- */
 let parseTimer=null;
-src.addEventListener('input',()=>{doc.dbml=src.value; touch(); clearTimeout(parseTimer); parseTimer=setTimeout(reparse,200)});
+src.addEventListener('input',()=>{paint(); doc.dbml=src.value; touch(); clearTimeout(parseTimer); parseTimer=setTimeout(reparse,200)});
+
+/* Syntax colours. One regular expression finds, in this order: comments, strings, block keywords at the start of a line,
+   setting words inside [ ], and the type of a column (the second word on an indented line).
+   ponytail: this is pattern matching and not the real parser, so a column named "ref" or "table" is coloured as a keyword. */
+let HLRE=null;
+try{
+  HLRE=new RegExp([
+    String.raw`(?<c>\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$(?![\s\S])))`,
+    String.raw`(?<s>'''[\s\S]*?(?:'''|$(?![\s\S]))|'(?:\\.|[^'\\\n])*'?|"[^"\n]*"?|\x60[^\x60\n]*\x60?)`,
+    String.raw`(?<k>(?<=^[ \t]*)(?:table|enum|ref|project|tablegroup)\b(?=[ \t]*[:{]|[ \t]+["\w])|(?<=^[ \t]*)(?:note|indexes|checks)\b(?=[ \t]*[:{]))`,
+    String.raw`(?<a>\b(?:pk|primary key|not null|null|unique|increment|default|ref|note|name|type|delete|update)\b(?=[^\[\]\n]*\]))`,
+    String.raw`(?<t>(?<=^[ \t]+"?\w+"?[ \t]+)[\w.]+(?:\([^)\n]*\))?)`].join('|'),'gim');
+  $('code').classList.add('on');
+}catch(e){}                                            // an old browser without lookbehind keeps the plain text box
+const hlCode=$('hl').firstChild;
+function paint(){
+  if(!HLRE) return;
+  const v=src.value; let out='', last=0;
+  for(const m of v.matchAll(HLRE)){
+    const g=m.groups, cls=g.c!=null?'c':g.s!=null?'s':g.k!=null?'k':g.a!=null?'a':'t';
+    out+=esc(v.slice(last,m.index))+'<span class="h'+cls+'">'+esc(m[0])+'</span>'; last=m.index+m[0].length;
+  }
+  hlCode.innerHTML=out+esc(v.slice(last))+'\n';
+  syncScroll();
+}
+// The coloured copy cannot scroll by itself, so it is moved by the scroll offset of the textarea.
+function syncScroll(){ hlCode.style.transform='translate('+(-src.scrollLeft)+'px,'+(-src.scrollTop)+'px)' }
+src.addEventListener('scroll',syncScroll);
+
+/* Tab indents by two spaces and Shift+Tab removes them, for the caret line or for every selected line.
+   Escape followed by Tab leaves the editor, so the Tab key does not trap keyboard users. */
+let tabLeaves=false;
+// execCommand is used because it keeps the browser's undo history, which setting .value would clear.
+const put=t=>{ if(!document.execCommand(t?'insertText':'delete',false,t)){ src.setRangeText(t); src.dispatchEvent(new Event('input')) } };
+/* Braces and Enter. "{" also writes the closing "}" and leaves the caret between them. Typing "}" in front of a "}" steps over it.
+   Enter keeps the indent of the current line. Between "{" and "}", Enter opens an indented line and puts "}" on the line below. */
+src.addEventListener('keydown',e=>{
+  if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey) return;
+  const v=src.value, a=src.selectionStart, b=src.selectionEnd;
+  if(e.key==='{'&&a===b&&/^\s*$/.test(v.slice(a,(v.indexOf('\n',a)+1||v.length+1)-1))){ e.preventDefault(); put('{}'); src.setSelectionRange(a+1,a+1) }
+  else if(e.key==='}'&&a===b&&v[a]==='}'){ e.preventDefault(); src.setSelectionRange(a+1,a+1) }
+  else if(e.key==='Enter'&&!e.shiftKey){
+    const ind=v.slice(v.lastIndexOf('\n',a-1)+1,a).match(/^[ \t]*/)[0], open=v[a-1]==='{';
+    if(!ind&&!open) return;                            // nothing to add: the browser handles a plain Enter
+    e.preventDefault();
+    const head='\n'+ind+(open?'  ':'');
+    put(head+(open&&a===b&&v[a]==='}'?'\n'+ind:'')); src.setSelectionRange(a+head.length,a+head.length);
+  }
+});
+src.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){tabLeaves=true; return}
+  if(e.key!=='Tab'||e.ctrlKey||e.metaKey||e.altKey||tabLeaves){ if(e.key!=='Shift') tabLeaves=false; return }
+  e.preventDefault();
+  const v=src.value, a=src.selectionStart, b=src.selectionEnd;
+  if(a===b&&!e.shiftKey) return put('  ');
+  const from=v.lastIndexOf('\n',a-1)+1, block=v.slice(from,b);
+  const out=e.shiftKey?block.replace(/^ {1,2}/gm,''):block.replace(/^(?=.)/gm,'  ');
+  if(out===block) return;
+  const cut=s=>s.indexOf('\n')<0?s.length:s.indexOf('\n'), first=cut(out)-cut(block);   // length change of the first line
+  src.setSelectionRange(from,b); put(out);
+  src.setSelectionRange(a===b?from+out.length:Math.max(from,a+first),from+out.length);
+});
+
+/* Divider between the editor and the diagram: drag it, or focus it and use the arrow keys. The width is remembered. */
+const split=$('split'), work=split.parentNode, editW=()=>split.previousElementSibling.offsetWidth;
+function setSplit(px,keep){
+  if(px==null){ work.style.removeProperty('--split'); try{localStorage.removeItem('split')}catch(e){} return }
+  px=Math.round(Math.max(260,Math.min(px,work.clientWidth-320)));
+  work.style.setProperty('--split',px+'px'); if(keep) try{localStorage.setItem('split',px)}catch(e){}
+}
+split.addEventListener('pointerdown',e=>{ split.setPointerCapture(e.pointerId); split.classList.add('drag'); e.preventDefault() });
+split.addEventListener('pointermove',e=>{ if(split.classList.contains('drag')) setSplit(e.clientX-work.getBoundingClientRect().left) });
+const endSplit=()=>{ if(split.classList.contains('drag')){ split.classList.remove('drag'); setSplit(editW(),true) } };
+split.addEventListener('pointerup',endSplit); split.addEventListener('pointercancel',endSplit);
+split.addEventListener('dblclick',()=>setSplit(null));
+split.addEventListener('keydown',e=>{
+  const d={ArrowLeft:-24,ArrowRight:24}[e.key]; if(!d) return;
+  e.preventDefault(); setSplit(editW()+d,true);
+});
+try{ const w=+localStorage.getItem('split'); if(w) setSplit(w) }catch(e){}
 $('name').addEventListener('input',()=>{doc.name=$('name').value.trim()||'Untitled diagram'; touch()});
 menu.addEventListener('click',e=>{
   const b=e.target.closest('.row'); if(!b) return;
@@ -797,7 +912,7 @@ new MutationObserver(render).observe(document.documentElement,{attributes:true,a
 /* ---------- start ---------- */
 try{const d=JSON.parse(localStorage.getItem('draft')||'null'); if(d&&d.id&&typeof d.dbml==='string'){doc={id:d.id,name:d.name||'Untitled diagram',dbml:d.dbml,pos:d.pos||{}}; if(d.sample) doc.sample=true; pristine=false}}catch(e){}
 if(pristine&&samples[0]){const s=samples[0]; doc={id:s.id,name:s.name,dbml:s.dbml,pos:JSON.parse(JSON.stringify(s.pos)),sample:true}}
-src.value=doc.dbml; $('name').value=doc.name;
+src.value=doc.dbml; paint(); $('name').value=doc.name;
 reparse(); renderList(); requestAnimationFrame(fit);
 initStore();
 </script>
