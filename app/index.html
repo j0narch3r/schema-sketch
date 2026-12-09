@@ -142,7 +142,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 
 <div class="bar">
   <!-- Toolbar. Left: the File menu, then which schema is open. Right: icon buttons for Find, Warnings and the theme. -->
-  <a class="brand" href="../index.html" title="About Schema Sketch">Schema Sketch</a>
+  <a class="brand" href="../" title="About Schema Sketch">Schema Sketch</a>
   <button id="fileBtn" type="button" popovertarget="fileMenu" aria-haspopup="menu">File <span aria-hidden="true">▾</span></button>
   <div id="fileMenu" class="menu" popover role="menu" aria-label="File">
     <button id="new" class="row" type="button" role="menuitem"><span>New schema</span></button>
@@ -773,6 +773,7 @@ function exportPNG(){
 let parseTimer=null;
 src.addEventListener('input',()=>{paint(); doc.dbml=src.value; touch(); clearTimeout(parseTimer); parseTimer=setTimeout(reparse,200);
   editLine=caretLine(); held=true; clearTimeout(idleTimer); idleTimer=setTimeout(()=>{held=false; showErr()},2000)});
+if(location.protocol==='file:') document.querySelector('.brand').href='../index.html';   // from disk, "../" opens a folder listing
 document.addEventListener('selectionchange',showErr); src.addEventListener('blur',showErr);
 
 /* Syntax colours. One regular expression finds, in this order: comments, strings, block keywords at the start of a line,
