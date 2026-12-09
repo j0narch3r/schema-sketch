@@ -13,8 +13,8 @@ This project is not affiliated with dbdiagram.io or Holistics.
 - Constraint tags after each column name: `PK`, `FK`, `UQ`, `NN` (not null), `IX` (indexed) and `CK` (check). A column or table with a note shows a small mark, and the note is in the tooltip. Columns that are unique together share a numbered tag such as `UQ1`. Hold the pointer over a tag to read what it means.
 - Hold the pointer over a table to highlight its relationships. Click a table to jump to its definition in the editor.
 - Double-click a table to show only that table and its neighbours. **Show all tables**, or a double-click on the background, brings the rest back.
-- A **Find** box that jumps to a table or a column, in the editor and in the diagram.
-- A **Warnings** list of likely design mistakes. Click a warning to go to its line. The rules are:
+- A **Find** box, behind the magnifying glass in the toolbar, that jumps to a table or a column, in the editor and in the diagram. Type to see up to eight matches, then use the arrow keys and Enter, or click one.
+- A **Warnings** list of likely design mistakes, behind the triangle icon in the toolbar. The icon shows the number of warnings. Click a warning to go to its line. The rules are:
   - a table has no primary key and no unique column
   - the two columns of a ref have different types
   - the target of a ref is not a primary key or unique
@@ -26,7 +26,7 @@ This project is not affiliated with dbdiagram.io or Holistics.
 - An editor with syntax colours. The Tab key indents, and Shift+Tab removes the indent. Press Escape and then Tab to leave the editor with the keyboard. Typing `{` also writes the closing `}`, and Enter between the two opens an indented line. Enter keeps the indent of the current line.
 - A divider between the editor and the diagram that you can drag. Double-click it to reset the width.
 - No network connection needed. The fonts and the layout library are files in the `vendor` folder.
-- Light and dark themes. Light is the default, and the **Dark** button switches. The choice is remembered.
+- Light and dark themes. Light is the default, and the moon icon in the toolbar switches. The choice is remembered.
 
 ## Run it
 
@@ -34,7 +34,7 @@ This project is not affiliated with dbdiagram.io or Holistics.
 
 **As a Claude artifact.** Give `index.html`, the `vendor` folder and `sample_schemas/samples.js` to Claude and ask it to publish them as an artifact with the `db`, `user` and `downloads` capabilities. Diagrams autosave to storage that is private to each signed-in viewer of that artifact.
 
-Both modes have the same controls: the Schemas menu, New, Import, Delete and the Export menu.
+Both modes have the same controls. The **Schemas** menu opens a schema. The **File** menu holds New, Import, the four kinds of export, and Delete.
 
 ## Where schemas are saved
 
@@ -50,7 +50,7 @@ In Chrome and Edge you can save to a folder instead. Open the **Schemas** menu a
 
 ## SQL export
 
-**Export > SQL for PostgreSQL** writes `CREATE TYPE`, `CREATE TABLE`, `CREATE INDEX`, `ALTER TABLE ... ADD FOREIGN KEY` and `COMMENT ON` statements. Check constraints, composite foreign keys, and the `delete:` and `update:` settings of a ref are included. Column types and default expressions pass through as you wrote them, so write PostgreSQL types in the DBML. A many-to-many ref (`<>`) becomes a comment, because it needs a join table.
+**File > SQL for PostgreSQL** writes `CREATE TYPE`, `CREATE TABLE`, `CREATE INDEX`, `ALTER TABLE ... ADD FOREIGN KEY` and `COMMENT ON` statements. Check constraints, composite foreign keys, and the `delete:` and `update:` settings of a ref are included. Column types and default expressions pass through as you wrote them, so write PostgreSQL types in the DBML. A many-to-many ref (`<>`) becomes a comment, because it needs a join table.
 
 ## Sample schemas
 
@@ -75,8 +75,8 @@ The Claude artifact shows the Samples group only if `sample_schemas/samples.js` 
 
 Saved diagrams belong to one copy of the app. To move a diagram to another browser, another computer or another Claude account:
 
-1. Press **Export**. The app saves a `.json` file with the diagram name, the DBML text and the table positions.
-2. In the other copy, press **Import** and choose that file.
+1. Open the **File** menu and choose **Schema file**. The app saves a `.json` file with the diagram name, the DBML text and the table positions.
+2. In the other copy, open the **File** menu, choose **Import…** and pick that file.
 
 Import always adds a new diagram and never overwrites one. Import also accepts a plain DBML text file, which gets an automatic layout.
 
