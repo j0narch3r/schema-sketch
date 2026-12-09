@@ -2,7 +2,7 @@
 // Network first, so a new version shows on the next online load; the cache is the offline fallback.
 // ponytail: one cache, never pruned. Bump CACHE and delete old ones in "activate" if files are renamed often.
 const CACHE = "schema-sketch-1";
-const FILES = ["./", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "vendor/dagre.min.js", "sample_schemas/samples.js",
+const FILES = ["./", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "parser.js", "vendor/dagre.min.js", "sample_schemas/samples.js",
   "vendor/fonts/plex-sans.woff2", "vendor/fonts/plex-mono-400.woff2", "vendor/fonts/plex-mono-600.woff2"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));

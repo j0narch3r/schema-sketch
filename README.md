@@ -33,9 +33,9 @@ This project is not affiliated with dbdiagram.io or Holistics.
 
 **Hosted.** The repository is laid out for GitHub Pages. `index.html` at the root is the product page, and the app is in `app/`. On a hosted copy the app can be installed from Chrome or Edge as a desktop app, and a service worker (`app/sw.js`) makes it load with no connection after the first visit.
 
-**From disk.** Open `app/index.html`. Keep the `vendor` and `sample_schemas` folders next to it, because the page loads files from both. It needs no network connection. Diagrams autosave to the storage of that browser, so they stay on that browser and that computer.
+**From disk.** Open `app/index.html`. Keep `parser.js` and the `vendor` and `sample_schemas` folders next to it, because the page loads files from all three. It needs no network connection. Diagrams autosave to the storage of that browser, so they stay on that browser and that computer.
 
-**As a Claude artifact.** Give `app/index.html`, the `app/vendor` folder and `app/sample_schemas/samples.js` to Claude and ask it to publish them as an artifact with the `db`, `user` and `downloads` capabilities. Diagrams autosave to storage that is private to each signed-in viewer of that artifact.
+**As a Claude artifact.** Give `app/index.html`, `app/parser.js`, the `app/vendor` folder and `app/sample_schemas/samples.js` to Claude and ask it to publish them as an artifact with the `db`, `user` and `downloads` capabilities. Diagrams autosave to storage that is private to each signed-in viewer of that artifact.
 
 Both modes have the same controls. The **Schemas** menu opens a schema. The **File** menu holds New, Import, the four kinds of export, and Delete.
 
@@ -99,10 +99,10 @@ Known limits:
 
 ## Development
 
-The app is in `app/index.html`, in two script blocks:
+The app is in two files:
 
-- `parser` holds the tokenizer, the DBML parser, the import reader and the sample schema.
-- `app` holds drawing, layout, pointer handling, saving and export.
+- `app/parser.js` holds the tokenizer, the DBML parser, the import reader, the warning rules, the SQL export and the sample schema. The product page loads it too, for the working editor at the top.
+- The `app` script block in `app/index.html` holds drawing, layout, pointer handling, saving and export.
 
 Run the parser test with Node:
 

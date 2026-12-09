@@ -5,64 +5,124 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Schema Sketch: design your database in plain text</title>
 <meta name="description" content="A fast, free schema designer that runs in your browser. Write DBML and see the ER diagram as you type. No account and nothing to install.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Schema Sketch: design your database in plain text">
+<meta property="og:description" content="A fast, free schema designer that runs in your browser. Write DBML and see the ER diagram as you type.">
+<meta property="og:url" content="https://j0narch3r.github.io/schema-sketch/">
+<meta property="og:image" content="https://j0narch3r.github.io/schema-sketch/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="app/icon.svg" type="image/svg+xml">
+<link rel="preload" as="font" type="font/woff2" href="app/vendor/fonts/plex-sans.woff2" crossorigin>
 <style>
 @font-face{font-family:"IBM Plex Sans";font-weight:400 600;font-display:swap;src:url(app/vendor/fonts/plex-sans.woff2) format("woff2")}
 @font-face{font-family:"IBM Plex Mono";font-weight:400;font-display:swap;src:url(app/vendor/fonts/plex-mono-400.woff2) format("woff2")}
 @font-face{font-family:"IBM Plex Mono";font-weight:600;font-display:swap;src:url(app/vendor/fonts/plex-mono-600.woff2) format("woff2")}
-:root{--ink:#12131a;--soft:#4a4d5c;--line:#e0e1e7;--accent:#3b3fb8;--bg:#f6f6f8;--mono:"IBM Plex Mono",ui-monospace,monospace}
+/* Sizes in use: 18, 16, 14, 13, 11. Radii: 6 inside the mock, 8 on buttons, 12 on panels. */
+:root{--ink:#12131a;--soft:#4a4d5c;--line:#e0e1e7;--accent:#3b3fb8;--accent-dark:#2f3396;--tint:#e9e9f6;--bg:#f6f6f8;--mono:"IBM Plex Mono",ui-monospace,monospace}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif}
-a{color:var(--accent)}a:hover{color:var(--ink)}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{margin:0;position:relative;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+::selection{background:#d6d7f5}
+a{color:var(--accent);text-underline-offset:3px}a:hover{color:var(--ink)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
 h1,h2,h3,p{margin:0}
+h1,h2,h3,b{font-weight:600}
+p{text-wrap:pretty}
 .wrap{max-width:1160px;margin:0 auto;padding:0 28px}
 nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;padding:20px 0;font-size:14px}
-nav b{margin-right:auto;font-size:15px}
+nav b{margin-right:auto;font-size:16px}
 nav a{text-decoration:none;color:var(--soft);padding:12px 0}
-.btn{display:inline-block;font-weight:600;text-decoration:none;padding:13px 24px;border-radius:10px;border:1px solid transparent}
-.btn.dark,nav a.btn{color:#fff;background:var(--ink);padding:11px 16px;border-radius:8px}
-.btn.main{color:#fff;background:var(--accent)}
-.btn.plain{color:var(--ink);background:#fff;border-color:#d5d6de}
-.btn:hover{color:#fff;opacity:.88}.btn.plain:hover{color:var(--ink)}
-header{padding:64px 0 44px;text-align:center}
-h1{margin:0 auto;font-weight:700;font-size:clamp(34px,5vw,60px);line-height:1.06;letter-spacing:-.035em;max-width:20ch;text-wrap:balance}
+.btn{display:inline-block;font-weight:600;text-decoration:none;padding:13px 24px;border-radius:8px;border:1px solid transparent;color:#fff;background:var(--accent);transition:background-color .12s,border-color .12s}
+nav a.btn{color:#fff;padding:9px 16px}
+.btn:hover{color:#fff;background:var(--accent-dark)}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible{outline-color:var(--ink);border-radius:8px}
+.btn.plain{color:var(--ink);background:#fff;border-color:#a9abb8}
+.btn.plain:hover{color:var(--ink);background:#fff;border-color:var(--ink)}
+header{padding:64px 0 40px;text-align:center}
+h1{margin:0 auto;font-size:clamp(34px,5vw,60px);line-height:1.06;letter-spacing:-.025em;max-width:20ch;text-wrap:balance}
 header p{margin:20px auto 0;font-size:18px;color:var(--soft);max-width:58ch}
+.cta{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:28px}
+figure{margin:0}
+figcaption{margin-top:14px;text-align:center;font-size:14px;color:var(--soft)}
 .win{border:1px solid #d5d6de;border-radius:12px;background:#fff;overflow:hidden;box-shadow:0 24px 48px -28px rgba(18,19,26,.35)}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;border-bottom:1px solid #e4e5ea;font-size:13px}
 .bar span.m{border:1px solid #d5d6de;border-radius:6px;padding:3px 9px}
 .bar .r{margin-left:auto;color:var(--soft)}
 .panes{display:flex;flex-wrap:wrap}
 .panes pre{flex:1 1 330px;margin:0;padding:22px;font:13px/1.75 var(--mono);border-right:1px solid #e4e5ea;overflow-x:auto}
+/* One block of code per table. The tinted block is the table that is selected on the canvas. */
+.blk{display:block;break-inside:avoid;margin-bottom:1.75em;padding:2px 8px;margin-inline:-8px;border-radius:6px}
+.blk:last-child{margin-bottom:0}
+.blk.on{background:var(--tint)}
+/* Same colours as the app editor: keywords in the accent, types and settings in purple. */
 .k{color:var(--accent)}.t{color:#8a3d8f}
-.canvas{flex:2 1 640px;display:flex;align-items:center;justify-content:center;padding:36px 16px;background:#fafafb radial-gradient(#dcdde4 1px,transparent 1.3px) 0 0/20px 20px;font:12.5px/1.55 var(--mono)}
-.tb{width:160px;flex:none;border:1px solid #c4c6d0;border-radius:6px;background:#fff;overflow:hidden}
-.tb.on{width:190px;border:2px solid var(--accent)}
-.tb>b{display:block;padding:7px 10px;background:#e9e9f6}
-.tb div{display:flex;justify-content:space-between;padding:6px 10px;border-top:1px solid #e4e5ea}
+body::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:900px;pointer-events:none;background:radial-gradient(#cfd0dc 1px,transparent 1.3px) 50% 0/20px 20px,radial-gradient(ellipse 70% 60% at 50% 0,#e4e4f7,transparent);-webkit-mask-image:linear-gradient(#000 30%,transparent);mask-image:linear-gradient(#000 30%,transparent)}
+.canvas{flex:2 1 700px;display:flex;align-items:center;justify-content:center;padding:40px 16px;background:#fafafb radial-gradient(#dcdde4 1px,transparent 1.3px) 0 0/20px 20px;font:14px/1.55 var(--mono)}
+.tb{width:190px;flex:none;border:1px solid #c4c6d0;border-radius:6px;background:#fff;overflow:hidden}
+.tb.on{width:220px;border:2px solid var(--accent)}
+.tb>b{display:block;padding:7px 10px;background:var(--tint)}
+.tb div{display:flex;justify-content:space-between;gap:12px;padding:6px 10px;border-top:1px solid #e4e5ea}
 .tb i{font-style:normal;color:#5c5f6e}
-.tb small{font-size:10px;color:#5c5f6e}.tb small.pk{color:var(--accent)}
-.edge{display:flex;align-items:center;gap:4px;width:40px;flex:none;color:#5c5f6e;font-size:11px}
+.tb small{font-size:11px;color:#5c5f6e}.tb small.pk{color:var(--accent)}
+.edge{display:flex;align-items:center;gap:4px;width:44px;flex:none;color:#5c5f6e;font-size:11px}
 .edge:before{content:"1"}.edge:after{content:"*"}
 .edge span{flex:1;height:2px;background:#8b8ea0}
-.cta{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:36px}
 section{padding:88px 0 16px}
-h2{font-weight:700;font-size:clamp(26px,3.4vw,36px);letter-spacing:-.025em}
-h2+p{margin:8px 0 36px;color:var(--soft)}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.15;letter-spacing:-.02em;text-wrap:balance}
+h2+p{margin:10px 0 36px;color:var(--soft);max-width:72ch}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:24px}
-h3{font-size:17px;letter-spacing:-.01em;margin-bottom:6px}
+h3{font-size:16px;margin-bottom:6px}
 .card p,.steps p{color:var(--soft)}
-#start{margin-top:72px;padding:40px;background:#fff;border:1px solid var(--line);border-radius:16px}
-#start h2{margin-bottom:28px;font-size:clamp(24px,3vw,32px)}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px}
+#start{margin-top:72px;padding:40px;background:#fff;border:1px solid var(--line);border-radius:12px}
+#start h2{margin-bottom:28px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
 .steps span{font:13px var(--mono);color:var(--accent)}
 .steps h3{margin:6px 0}
+#start .btn{margin-top:32px}
 footer{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;padding:32px 0 40px;font-size:14px;color:var(--soft)}
 footer span{margin-right:auto}
 footer a{padding:12px 0}
-@media(max-width:998px){.panes pre{border-right:0;border-bottom:1px solid #e4e5ea}}
-@media(max-width:760px){.canvas{flex-direction:column}.edge{flex-direction:column;width:auto;padding:4px 0}.edge span{flex:none;width:2px;height:18px}#start{padding:28px 20px}nav a[href^="#"]{display:none}}
+/* Below this width the canvas drops under the code, so the code runs in two columns to fill the row. */
+@media(max-width:1086px){.panes pre{border-right:0;border-bottom:1px solid #e4e5ea;columns:2;column-gap:32px}}
+@media(max-width:800px){.panes pre{columns:1}.canvas{flex-direction:column}.edge{flex-direction:column;width:auto;padding:4px 0}.edge span{flex:none;width:2px;height:18px}.steps{grid-template-columns:1fr}#start{padding:28px 20px}nav a[href^="#"]{display:none}nav{gap:4px 16px}}
+@media(max-width:420px){.panes pre{font-size:12px;padding:16px}}
+@media(max-width:360px){nav a[href^="https"]{display:none}}
+
+/* ---- the working hero ---- */
+.live .ed{flex:1 1 330px;position:relative;display:grid;overflow:auto;border-right:1px solid #e4e5ea;max-height:560px}
+.live .ed pre,.live .ed textarea{grid-area:1/1;margin:0;padding:22px;font:13px/1.75 var(--mono);white-space:pre;border:0;tab-size:2}
+.live .ed pre{flex:none;overflow:visible;position:relative;pointer-events:none;columns:auto}
+.live .ed textarea{position:relative;width:100%;height:100%;resize:none;overflow:hidden;background:none;color:transparent;caret-color:var(--ink);outline:0}
+.live .ed:focus-within{box-shadow:inset 0 0 0 2px var(--accent)}
+.live .ed textarea::selection{background:#c9caf2;color:transparent}
+.c{color:#6b6e7d}
+.band{position:absolute;left:10px;right:10px;border-radius:6px;background:var(--tint);opacity:0;transition:top .18s cubic-bezier(.2,.8,.2,1),height .18s cubic-bezier(.2,.8,.2,1),opacity .15s}
+.band.bad{background:#fbe3e0}
+.live .canvas{position:relative;display:block;padding:0;min-height:480px}
+#dg{position:absolute;inset:0;width:100%;height:100%;font:13px var(--mono)}
+#vw,.node,.edge text{transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.edge path{fill:none;stroke:#8b8ea0;stroke-width:1.5;transition:d .4s cubic-bezier(.2,.8,.2,1)}
+.edge text{font-size:11px;fill:#5c5f6e}
+.node{cursor:pointer;animation:pop .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes pop{from{opacity:0}}
+.bx{fill:#fff;stroke:#c4c6d0}.node.on .bx{stroke:var(--accent);stroke-width:2}
+.hd{fill:var(--tint)}.ln{stroke:#e4e5ea}
+.tt,.nm.b{font-weight:600}.ty,.tg{fill:#5c5f6e}.tg{font-size:11px}.tg.ac{fill:var(--accent)}
+#warn{position:absolute;left:14px;bottom:12px;right:14px;margin:0;padding:0;list-style:none;font-size:13px;color:#7a4a00}
+#warn li{display:inline-block;margin:4px 6px 0 0;padding:3px 9px;border-radius:6px;background:#fff4d6;border:1px solid #ecd9a4}
+.bar .r.err{color:#a3271c}
+figcaption b{color:var(--ink)}
+figcaption button{margin-left:10px;font:inherit;font-weight:600;color:var(--ink);background:#fff;border:1px solid #a9abb8;border-radius:8px;padding:6px 12px;cursor:pointer}
+figcaption button:hover{border-color:var(--ink)}
+figcaption button:disabled{color:var(--soft);border-color:var(--line);cursor:default}
+figcaption button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:1086px){.live .ed{border-right:0;border-bottom:1px solid #e4e5ea;max-height:300px}}
+@media(max-width:800px){.live .canvas{min-height:520px}figcaption button{margin:10px 6px 0}}
+@media(prefers-reduced-motion:reduce){#vw,.node,.edge text,.edge path,.band{transition:none}.node{animation:none}}
 </style>
 </head>
 <body>
@@ -73,34 +133,36 @@ footer a{padding:12px 0}
 <a href="#features">Features</a>
 <a href="#start">Get started</a>
 <a href="https://github.com/j0narch3r/schema-sketch">GitHub</a>
-<a class="btn dark" href="app/">Open the app</a>
+<a class="btn" href="app/">Open the app</a>
 </nav>
 
+<main>
 <header>
 <h1>Design your database in plain text.</h1>
 <p>A fast, free schema designer that runs in your browser. No account and nothing to install.</p>
+<div class="cta">
+<a class="btn" href="app/">Open the app</a>
+<a class="btn plain" href="https://github.com/j0narch3r/schema-sketch">View the source</a>
+</div>
 </header>
 
+<figure>
 <div class="win" role="img" aria-label="The app: DBML text on the left and a diagram of three linked tables on the right">
-<div class="bar" aria-hidden="true"><b>Schema Sketch</b><span class="m">File</span><span class="m">Schemas</span><b>support desk</b><span class="r">Saved</span></div>
+<div class="bar" aria-hidden="true"><span class="m">File</span><span class="m">Schemas</span><b>support desk</b><span class="r">Saved</span></div>
 <div class="panes" aria-hidden="true">
-<pre><span class="k">Table</span> orgs {
+<pre><span class="blk"><span class="k">Table</span> orgs {
   id <span class="t">bigint</span> [<span class="t">pk</span>]
   name <span class="t">text</span> [<span class="t">not null</span>]
-}
-
-<span class="k">Table</span> tickets {
+}</span><span class="blk on"><span class="k">Table</span> tickets {
   id <span class="t">bigint</span> [<span class="t">pk</span>, <span class="t">increment</span>]
   org_id <span class="t">bigint</span> [<span class="t">ref</span>: &gt; orgs.id]
   state <span class="t">ticket_state</span>
   closed_at <span class="t">timestamptz</span>
-}
-
-<span class="k">Table</span> messages {
+}</span><span class="blk"><span class="k">Table</span> messages {
   id <span class="t">bigint</span> [<span class="t">pk</span>]
   ticket_id <span class="t">bigint</span> [<span class="t">ref</span>: &gt; tickets.id]
   body <span class="t">text</span>
-}</pre>
+}</span></pre>
 <div class="canvas">
 <div class="tb"><b>orgs</b>
 <div><span><b>id</b> <small class="pk">PK</small></span><i>bigint</i></div>
@@ -119,22 +181,19 @@ footer a{padding:12px 0}
 </div>
 </div>
 </div>
-
-<div class="cta">
-<a class="btn main" href="app/">Open the app</a>
-<a class="btn plain" href="https://github.com/j0narch3r/schema-sketch">View the source</a>
-</div>
+<figcaption>DBML on the left. The ER diagram on the right, drawn as you type.</figcaption>
+</figure>
 
 <section id="features">
-<h2>Built for the way you already model data</h2>
-<p>The schema is text, so it diffs, reviews and pastes into a ticket like any other code.</p>
+<h2>Your schema is text, so it works like code</h2>
+<p>Write tables in DBML and the app draws the ER diagram. The text diffs, reviews and pastes into a ticket like any other code.</p>
 <div class="grid">
 <div class="card"><h3>Constraints on the diagram</h3><p>PK, FK, UQ, IX, CK and NN tags on each column. Composite unique sets are numbered. Partial indexes are starred.</p></div>
 <div class="card"><h3>PostgreSQL export</h3><p>CREATE TABLE, indexes with WHERE, named checks, comments, and foreign keys with ON DELETE and ON UPDATE.</p></div>
 <div class="card"><h3>Warnings while you type</h3><p>A ref between different types. A ref to a column that is not unique. A table with no key. A table with no relationships.</p></div>
 <div class="card"><h3>Find and focus</h3><p>Cmd+K jumps to a table or column. Double-click a table to show only that table and its neighbours.</p></div>
 <div class="card"><h3>Table groups</h3><p>Group tables into a coloured region, then drag the whole region to move every table in it.</p></div>
-<div class="card"><h3>No server</h3><p>Schemas stay in your browser, or as .json files in a folder that you choose. Nothing is uploaded.</p></div>
+<div class="card"><h3>No server</h3><p>Schemas stay in your browser, or as .json files in a folder that you choose (Chrome and Edge). Nothing is uploaded.</p></div>
 </div>
 </section>
 
@@ -142,17 +201,187 @@ footer a{padding:12px 0}
 <h2>Get started</h2>
 <div class="steps">
 <div><span>Step 1</span><h3>Open the app</h3><p>It runs in the browser. Chrome and Edge can install it as a desktop app, and it then works with no connection.</p></div>
-<div><span>Step 2</span><h3>Load a sample</h3><p>Ten sample schemas are in the Schemas menu. The ? icon lists the DBML that the app reads.</p></div>
+<div><span>Step 2</span><h3>Load a sample</h3><p>Ten sample schemas are in the Schemas menu. New to <a href="https://dbml.dbdiagram.io/docs/">DBML</a>? The ? icon in the app lists the syntax it reads.</p></div>
 <div><span>Step 3</span><h3>Write, then export</h3><p>Export SQL, SVG, PNG or JSON from the File menu.</p></div>
 </div>
+<a class="btn" href="app/">Open the app</a>
 </section>
+</main>
 
 <footer>
 <span>Schema Sketch. A personal project, shared with friends.</span>
-<a href="https://github.com/j0narch3r/schema-sketch">Source on GitHub</a>
+<a href="https://github.com/j0narch3r/schema-sketch">View the source</a>
 <a href="app/">Open the app</a>
 </footer>
 
 </div>
+<script src="app/vendor/dagre.min.js" defer></script>
+<script src="app/parser.js" defer></script>
+<script type="module">
+// The hero is a working editor. It runs the app's own parser, warning rules and column tags from app/parser.js.
+// If that file or the layout library did not load, the static mock stays.
+const E=typeof parse==='function'&&typeof dagre!=='undefined'&&{parse,lint,linkRefs,tagCols};
+if(E){
+const START=`Table orgs {
+  id bigint [pk]
+  name text [not null]
+}
+
+Table tickets {
+  id bigint [pk, increment]
+  org_id bigint [ref: > orgs.id]
+  state ticket_state
+  closed_at timestamptz
+}
+
+Table messages {
+  id bigint [pk]
+  ticket_id bigint [ref: > tickets.id]
+  body text
+}`;
+const MORE=[`
+
+Table agents {
+  id bigint [pk]
+  org_id bigint [ref: > orgs.id]
+  email text [unique, not null]
+}`,`
+
+Table tags {
+  id bigint [pk]
+  label text [unique]
+}
+
+Table ticket_tags {
+  ticket_id bigint [ref: > tickets.id]
+  tag_id bigint [ref: > tags.id]
+
+  indexes {
+    (ticket_id, tag_id) [pk]
+  }
+}`];
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const win=$('.win'), panes=$('.panes'), status=$('.bar .r');
+win.removeAttribute('role'); win.removeAttribute('aria-label'); $('.bar').removeAttribute('aria-hidden'); panes.removeAttribute('aria-hidden');
+panes.classList.add('live');
+panes.innerHTML=`<div class="ed"><i class="band"></i><i class="band bad"></i><pre aria-hidden="true"></pre>
+<textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="DBML source. Edit it and the diagram redraws."></textarea></div>
+<div class="canvas"><svg id="dg" role="img" aria-label="Diagram of the tables in the editor"><g id="vw"><g id="edges"></g><g id="nodes"></g></g></svg><ul id="warn" aria-live="polite"></ul></div>`;
+const ed=$('.ed'), src=$('#src'), hl=$('.ed pre'), band=$('.band'), bad=$('.band.bad'), svg=$('#dg'), vw=$('#vw'), nodesG=$('#nodes'), edgesG=$('#edges'), warn=$('#warn');
+status.setAttribute('aria-live','polite');
+$('figcaption').innerHTML=`<b>This one is live.</b> Edit the DBML and the diagram redraws. <button id="more" type="button">Add a table</button><button id="reset" type="button">Reset</button>`;
+
+// Colours: keywords, then settings inside [ ], then the type after a column name. Built in a try because of the lookbehind.
+let RE=null; try{ RE=new RegExp("(\\/\\/.*$)|('(?:[^'\\\\\\n]|\\\\.)*')|\\b(Table|Enum|Ref|TableGroup|indexes|checks|Note)\\b|\\b(primary key|pk|increment|unique|not null|ref|default|note|check|delete|update)\\b(?=[^\\[\\]\\n]*\\])|(?<=^[ \\t]+[\\w.\"]+[ \\t]+)(\\w+(?:\\([\\d, ]*\\))?)","gm") }catch(e){}
+const colour=v=>RE?esc(v).replace(RE,(m,c,s,k)=>'<span class="'+(c||s?'c':k?'k':'t')+'">'+m+'</span>'):esc(v);
+
+const HEAD=32, ROW=28, CW=7.8, PAD=12, LH=22.75, TOP=22;   // LH and TOP match the editor's line height and padding
+let model=null, pos={}, sel=null, quiet=false;
+const nodeEl=new Map(), edgeEl=new Map();
+const make=(tag,cls,parent)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag); e.setAttribute('class',cls); parent.appendChild(e); return e};
+
+function measure(t){
+  E.tagCols(t);
+  const row=Math.max(0,...t.cols.map(c=>(c.name.length+(c.type||'').length)*CW+c.tags.reduce((s,g)=>s+g.text.length*6.6+6,0)));
+  t.w=Math.ceil(Math.max(150,row+PAD*2+26,t.title.length*CW+PAD*2)); t.h=HEAD+t.cols.length*ROW;
+}
+function nodeSVG(t){
+  let s=`<rect class="bx" width="${t.w}" height="${t.h}" rx="6"/><path class="hd" d="M1 ${HEAD}V7a6 6 0 0 1 6-6h${t.w-14}a6 6 0 0 1 6 6v${HEAD-7}z"/><text class="tt" x="${PAD}" y="21">${esc(t.title)}</text>`;
+  t.cols.forEach((c,i)=>{
+    const y=HEAD+i*ROW; let x=PAD+c.name.length*CW+8;
+    s+=`<path class="ln" d="M1 ${y}h${t.w-2}"/><text class="${c.pk?'nm b':'nm'}" x="${PAD}" y="${y+18}">${esc(c.name)}</text>`;
+    c.tags.forEach(g=>{ s+=`<text class="tg${g.accent?' ac':''}" x="${x}" y="${y+18}">${esc(g.text)}</text>`; x+=g.text.length*6.6+6 });
+    s+=`<text class="ty" x="${t.w-PAD}" y="${y+18}" text-anchor="end">${esc(c.type||'')}</text>`;
+  });
+  return s;
+}
+function layout(){
+  const g=new dagre.graphlib.Graph(), tall=svg.clientWidth<560;   // a narrow canvas stacks the tables
+  g.setGraph({rankdir:tall?'TB':'LR',nodesep:tall?24:28,ranksep:tall?44:72}); g.setDefaultEdgeLabel(()=>({}));
+  model.tables.forEach(t=>g.setNode(t.key,{width:t.w,height:t.h}));
+  model.refs.forEach(r=>{ if(r.a.t!==r.b.t){ if(r.op==='>') g.setEdge(r.b.t,r.a.t); else g.setEdge(r.a.t,r.b.t) } });
+  dagre.layout(g); pos={};
+  model.tables.forEach(t=>{const n=g.node(t.key); pos[t.key]={x:Math.round(n.x-t.w/2),y:Math.round(n.y-t.h/2)}});
+}
+function draw(){
+  const by={}; model.tables.forEach(t=>by[t.key]=t);
+  for(const [k,e] of nodeEl) if(!by[k]){ e.remove(); nodeEl.delete(k) }
+  model.tables.forEach(t=>{
+    let e=nodeEl.get(t.key); const fresh=!e;
+    if(fresh){ e=make('g','node',nodesG); e.dataset.key=t.key; nodeEl.set(t.key,e) }
+    e.innerHTML=nodeSVG(t); e.style.transform=`translate(${pos[t.key].x}px,${pos[t.key].y}px)`; e.classList.toggle('on',t.key===sel);
+  });
+  const seen=new Set();
+  model.refs.forEach(r=>{
+    const A=by[r.a.t], B=by[r.b.t], pa=pos[A.key], pb=pos[B.key]; let sa=1, sb=1;      // +1 leaves from the right side
+    if(pb.x>pa.x+A.w+20) sb=-1; else if(pa.x>pb.x+B.w+20) sa=-1;
+    const xa=sa>0?pa.x+A.w:pa.x, xb=sb>0?pb.x+B.w:pb.x, d=Math.max(36,Math.abs(xb-xa)/2);
+    r.a.cs.forEach((ca,i)=>{
+      const cb=r.b.cs[i], id=r.a.t+'.'+ca+r.op+r.b.t+'.'+cb, ya=pa.y+HEAD+ca*ROW+ROW/2, yb=pb.y+HEAD+cb*ROW+ROW/2;
+      const path=`M${xa} ${ya}C${xa+sa*d} ${ya} ${xb+sb*d} ${yb} ${xb} ${yb}`; seen.add(id);
+      let e=edgeEl.get(id);
+      if(!e){ e=make('g','edge',edgesG); e.innerHTML='<path/><text class="la"></text><text class="lb"></text>'; edgeEl.set(id,e) }
+      const [p,la,lb]=e.children; p.setAttribute('d',path); p.style.d=`path("${path}")`;   // the style animates where the browser supports it
+      la.textContent=r.op==='>'||r.op==='<>'?'*':'1'; lb.textContent=r.op==='<'||r.op==='<>'?'*':'1';
+      la.setAttribute('text-anchor',sa>0?'start':'end'); lb.setAttribute('text-anchor',sb>0?'start':'end');
+      la.style.transform=`translate(${xa+sa*7}px,${ya-6}px)`; lb.style.transform=`translate(${xb+sb*7}px,${yb-6}px)`;
+    });
+  });
+  for(const [k,e] of edgeEl) if(!seen.has(k)){ e.remove(); edgeEl.delete(k) }
+  fit();
+}
+function fit(){
+  if(!model||!model.tables.length) return;
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  model.tables.forEach(t=>{const p=pos[t.key]; x0=Math.min(x0,p.x); y0=Math.min(y0,p.y); x1=Math.max(x1,p.x+t.w); y1=Math.max(y1,p.y+t.h)});
+  const W=svg.clientWidth, H=svg.clientHeight, s=Math.min(1,(W-56)/(x1-x0),(H-56)/(y1-y0));
+  vw.style.transform=`translate(${(W-(x1-x0)*s)/2-x0*s}px,${(H-(y1-y0)*s)/2-y0*s}px) scale(${s})`;
+}
+// The lines of the table that holds the caret: from its "Table" line to the brace that closes it.
+function span(t,lines){ let depth=0; for(let i=t.line-1;i<lines.length;i++){ for(const ch of lines[i]){ if(ch==='{') depth++; if(ch==='}'&&--depth===0) return [t.line,i+1] } } return [t.line,lines.length] }
+function mark(){
+  if(!model) return;
+  const lines=src.value.split('\n'), at=src.value.slice(0,src.selectionStart).split('\n').length;
+  const hit=document.activeElement===src&&model.tables.map(t=>[t,span(t,lines)]).find(([t,[a,b]])=>at>=a&&at<=b);
+  sel=hit?hit[0].key:null;
+  band.style.cssText=hit?`top:${TOP+(hit[1][0]-1)*LH-2}px;height:${(hit[1][1]-hit[1][0]+1)*LH+4}px;opacity:1`:'opacity:0';
+  for(const [k,e] of nodeEl) e.classList.toggle('on',k===sel);
+}
+function update(){
+  hl.innerHTML=colour(src.value)+'\n';
+  try{
+    const m=E.parse(src.value); E.linkRefs(m); m.tables.forEach(measure); model=m; layout(); draw();
+    const w=E.lint(m), n=m.tables.length, r=m.refs.length;
+    status.textContent=n+(n===1?' table, ':' tables, ')+r+(r===1?' relationship':' relationships'); status.classList.remove('err'); bad.style.opacity=0;
+    warn.innerHTML=w.slice(0,3).map(x=>'<li>Line '+x.line+': '+esc(x.msg)+'</li>').join('');
+  }catch(e){
+    if(quiet) return;                                // half-typed text from the Add a table button
+    status.textContent=(e.line?'Line '+e.line+': ':'')+e.message; status.classList.add('err');
+    bad.style.cssText=e.line?`top:${TOP+(e.line-1)*LH}px;height:${LH}px;opacity:1`:'opacity:0';
+  }
+  mark();
+}
+src.addEventListener('input',update);
+document.addEventListener('selectionchange',mark); src.addEventListener('blur',mark);
+nodesG.addEventListener('click',e=>{                 // a table on the canvas puts the caret on its first line
+  const n=e.target.closest('.node'), t=n&&model.tables.find(t=>t.key===n.dataset.key); if(!t) return;
+  const i=src.value.split('\n').slice(0,t.line-1).join('\n').length+(t.line>1?1:0); src.focus(); src.setSelectionRange(i,i); mark();
+});
+new ResizeObserver(()=>{ if(model){ layout(); draw() } }).observe(svg);
+
+let step=0, busy=false;
+const more=$('#more');
+more.onclick=async()=>{
+  if(busy||step>=MORE.length) return; busy=true; quiet=true;
+  const text=MORE[step++];
+  if(calm){ src.value+=text; update(); ed.scrollTop=ed.scrollHeight }
+  else for(let i=0;i<text.length;i+=2){ src.value+=text.slice(i,i+2); update(); ed.scrollTop=ed.scrollHeight; await new Promise(r=>setTimeout(r,14)) }
+  quiet=false; busy=false; update(); more.disabled=step>=MORE.length; more.textContent=more.disabled?'Now edit it yourself':'Add two more';
+};
+$('#reset').onclick=()=>{ if(busy) return; step=0; more.disabled=false; more.textContent='Add a table'; src.value=START; update() };
+src.value=START; update();
+}
+</script>
 </body>
 </html>

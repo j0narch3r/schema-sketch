@@ -4,7 +4,7 @@ const assert = require("assert");
 const h = require("fs").readFileSync(__dirname + "/app/index.html", "utf8");
 const g = id => h.match(new RegExp('<script id="' + id + '">([\\s\\S]*?)</script>'))[1];
 new Function(g("app")); // syntax check only
-const { parse, SAMPLE, readImport, toSQL, lint } = new Function(g("parser") + ";return {parse,SAMPLE,readImport,toSQL,lint}")();
+const { parse, SAMPLE, readImport, toSQL, lint } = new Function(require("fs").readFileSync(__dirname + "/app/parser.js", "utf8") + ";return {parse,SAMPLE,readImport,toSQL,lint}")();
 
 // Import: an export file keeps valid positions and drops bad ones; plain text is DBML; other JSON is refused.
 assert.deepStrictEqual(
