@@ -102,7 +102,6 @@ footer a{padding:12px 0}
 .c{color:#6b6e7d}
 .band{position:absolute;left:10px;right:10px;border-radius:6px;background:var(--tint);opacity:0;transition:top .18s cubic-bezier(.2,.8,.2,1),height .18s cubic-bezier(.2,.8,.2,1),opacity .15s}
 .band.bad{background:#fbe3e0}
-.msg{grid-area:1/1;align-self:end;justify-self:start;position:sticky;bottom:10px;left:10px;z-index:1;margin:10px;padding:8px 12px;border-radius:6px;background:#fbe3e0;border:1px solid #efb9b2;color:#7d1d14;font-size:13px;line-height:1.4;white-space:normal;max-width:calc(100% - 20px);box-sizing:border-box}
 .live .canvas{position:relative;display:block;padding:0;min-height:480px}
 #dg{position:absolute;inset:0;width:100%;height:100%;font:13px var(--mono)}
 #vw,.node,.edge text{transition:transform .4s cubic-bezier(.2,.8,.2,1)}
@@ -113,9 +112,12 @@ footer a{padding:12px 0}
 .bx{fill:#fff;stroke:#c4c6d0}.node.on .bx{stroke:var(--accent);stroke-width:2}
 .hd{fill:var(--tint)}.ln{stroke:#e4e5ea}
 .tt,.nm.b{font-weight:600}.ty,.tg{fill:#5c5f6e}.tg{font-size:11px}.tg.ac{fill:var(--accent)}
-#warn{position:absolute;left:14px;bottom:12px;right:14px;margin:0;padding:0;list-style:none;font-size:13px;color:#7a4a00}
-#warn li{display:inline-block;margin:4px 6px 0 0;padding:3px 9px;border-radius:6px;background:#fff4d6;border:1px solid #ecd9a4}
-.bar .r.err{color:#a3271c}
+#warn{position:absolute;left:14px;bottom:12px;right:14px;margin:0;padding:0;list-style:none;font:13px/1.4 "IBM Plex Sans",system-ui,sans-serif;color:#7a4a00}
+#warn li{display:inline-block;margin:4px 6px 0 0}
+#warn button{font:inherit;text-align:left;color:inherit;padding:3px 9px;border-radius:6px;background:#fff4d6;border:1px solid #ecd9a4;cursor:pointer}
+#warn button:hover{border-color:currentColor}
+#warn button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#warn .bad button{color:#7d1d14;background:#fbe3e0;border-color:#efb9b2}
 figcaption b{color:var(--ink)}
 figcaption button{margin-left:10px;font:inherit;font-weight:600;color:var(--ink);background:#fff;border:1px solid #a9abb8;border-radius:8px;padding:6px 12px;cursor:pointer}
 figcaption button:hover{border-color:var(--ink)}
@@ -266,10 +268,10 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const win=$('.win'), panes=$('.panes'), status=$('.bar .r');
 win.removeAttribute('role'); win.removeAttribute('aria-label'); $('.bar').removeAttribute('aria-hidden'); panes.removeAttribute('aria-hidden');
 panes.classList.add('live');
-panes.innerHTML=`<div class="ed"><i class="band"></i><i class="band bad"></i><pre aria-hidden="true"></pre><p class="msg" hidden></p>
+panes.innerHTML=`<div class="ed"><i class="band"></i><i class="band bad"></i><pre aria-hidden="true"></pre>
 <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="DBML source. Edit it and the diagram redraws."></textarea></div>
 <div class="canvas"><svg id="dg" role="img" aria-label="Diagram of the tables in the editor"><g id="vw"><g id="edges"></g><g id="nodes"></g></g></svg><ul id="warn" aria-live="polite"></ul></div>`;
-const ed=$('.ed'), src=$('#src'), hl=$('.ed pre'), band=$('.band'), bad=$('.band.bad'), msg=$('.msg'), svg=$('#dg'), vw=$('#vw'), nodesG=$('#nodes'), edgesG=$('#edges'), warn=$('#warn');
+const ed=$('.ed'), src=$('#src'), hl=$('.ed pre'), band=$('.band'), bad=$('.band.bad'), svg=$('#dg'), vw=$('#vw'), nodesG=$('#nodes'), edgesG=$('#edges'), warn=$('#warn');
 status.setAttribute('aria-live','polite');
 $('figcaption').innerHTML=`<b>Try it live:</b> edit the DBML to redraw the diagram! <button id="more" type="button">Add a table</button><button id="reset" type="button">Reset</button>`;
 
@@ -349,26 +351,40 @@ function mark(){
   band.style.cssText=hit?`top:${TOP+(hit[1][0]-1)*LH-2}px;height:${(hit[1][1]-hit[1][0]+1)*LH+4}px;opacity:1`:'opacity:0';
   for(const [k,e] of nodeEl) e.classList.toggle('on',k===sel);
 }
+// Notes sit in the diagram area. Yellow: the diagram is drawn, and a rule found something to look at.
+// Red: the text does not parse, so the diagram is the last version that worked. A note is a button that goes to its line.
+const note=(line,text,cls)=>'<li'+(cls?' class="'+cls+'"':'')+'><button type="button" data-line="'+(line||1)+'">'+(line?'Line '+line+': ':'')+esc(text)+'</button></li>';
+const caretLine=()=>src.value.slice(0,src.selectionStart).split('\n').length;
+function goLine(n){ const i=src.value.split('\n').slice(0,n-1).join('\n').length+(n>1?1:0); src.focus(); src.setSelectionRange(i,i); mark() }
+// A half-typed line is not a mistake yet. An error waits until the caret leaves the line being typed,
+// the editor loses focus, or typing stops for 2 seconds.
+let err=null, held=false, editLine=0, idle=0;
+function showErr(){
+  if(!err) return;
+  if(held&&document.activeElement===src&&caretLine()===editLine){ bad.style.opacity=0; return }
+  held=false;
+  bad.style.cssText=err.line?`top:${TOP+(err.line-1)*LH}px;height:${LH}px;opacity:1`:'opacity:0';
+  warn.innerHTML=note(err.line,err.message+'. The diagram shows the last version that worked.','bad');
+}
 function update(){
   hl.innerHTML=colour(src.value)+'\n';
   try{
     const m=E.parse(src.value); E.linkRefs(m); m.tables.forEach(measure); model=m; layout(); draw();
-    const w=E.lint(m), n=m.tables.length, r=m.refs.length;
-    status.textContent=n+(n===1?' table, ':' tables, ')+r+(r===1?' relationship':' relationships'); status.classList.remove('err'); bad.style.opacity=0; msg.hidden=true;
-    warn.innerHTML=w.slice(0,3).map(x=>'<li>Line '+x.line+': '+esc(x.msg)+'</li>').join('');
+    const w=E.lint(m), n=m.tables.length, r=m.refs.length; err=null;
+    status.textContent=n+(n===1?' table, ':' tables, ')+r+(r===1?' relationship':' relationships'); bad.style.opacity=0;
+    warn.innerHTML=w.slice(0,3).map(x=>note(x.line,x.msg)).join('');
   }catch(e){
     if(quiet) return;                                // half-typed text from the Add a table button
-    status.textContent=(e.line?'Line '+e.line+': ':'')+e.message; status.classList.add('err');
-    msg.textContent=status.textContent+'. The diagram shows the last version that worked.'; msg.hidden=false;   // said next to the code, where the reader is looking
-    bad.style.cssText=e.line?`top:${TOP+(e.line-1)*LH}px;height:${LH}px;opacity:1`:'opacity:0';
+    err=e; showErr();
   }
   mark();
 }
-src.addEventListener('input',update);
-document.addEventListener('selectionchange',mark); src.addEventListener('blur',mark);
+src.addEventListener('input',()=>{ editLine=caretLine(); held=true; update(); clearTimeout(idle); idle=setTimeout(()=>{ held=false; showErr() },2000) });
+document.addEventListener('selectionchange',()=>{ mark(); showErr() }); src.addEventListener('blur',()=>{ mark(); showErr() });
+warn.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) goLine(+b.dataset.line) });
 nodesG.addEventListener('click',e=>{                 // a table on the canvas puts the caret on its first line
   const n=e.target.closest('.node'), t=n&&model.tables.find(t=>t.key===n.dataset.key); if(!t) return;
-  const i=src.value.split('\n').slice(0,t.line-1).join('\n').length+(t.line>1?1:0); src.focus(); src.setSelectionRange(i,i); mark();
+  goLine(t.line);
 });
 new ResizeObserver(()=>{ if(model){ layout(); draw() } }).observe(svg);
 
