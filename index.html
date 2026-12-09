@@ -102,6 +102,7 @@ footer a{padding:12px 0}
 .c{color:#6b6e7d}
 .band{position:absolute;left:10px;right:10px;border-radius:6px;background:var(--tint);opacity:0;transition:top .18s cubic-bezier(.2,.8,.2,1),height .18s cubic-bezier(.2,.8,.2,1),opacity .15s}
 .band.bad{background:#fbe3e0}
+.msg{grid-area:1/1;align-self:end;justify-self:start;position:sticky;bottom:10px;left:10px;z-index:1;margin:10px;padding:8px 12px;border-radius:6px;background:#fbe3e0;border:1px solid #efb9b2;color:#7d1d14;font-size:13px;line-height:1.4;white-space:normal;max-width:calc(100% - 20px);box-sizing:border-box}
 .live .canvas{position:relative;display:block;padding:0;min-height:480px}
 #dg{position:absolute;inset:0;width:100%;height:100%;font:13px var(--mono)}
 #vw,.node,.edge text{transition:transform .4s cubic-bezier(.2,.8,.2,1)}
@@ -265,12 +266,12 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const win=$('.win'), panes=$('.panes'), status=$('.bar .r');
 win.removeAttribute('role'); win.removeAttribute('aria-label'); $('.bar').removeAttribute('aria-hidden'); panes.removeAttribute('aria-hidden');
 panes.classList.add('live');
-panes.innerHTML=`<div class="ed"><i class="band"></i><i class="band bad"></i><pre aria-hidden="true"></pre>
+panes.innerHTML=`<div class="ed"><i class="band"></i><i class="band bad"></i><pre aria-hidden="true"></pre><p class="msg" hidden></p>
 <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="DBML source. Edit it and the diagram redraws."></textarea></div>
 <div class="canvas"><svg id="dg" role="img" aria-label="Diagram of the tables in the editor"><g id="vw"><g id="edges"></g><g id="nodes"></g></g></svg><ul id="warn" aria-live="polite"></ul></div>`;
-const ed=$('.ed'), src=$('#src'), hl=$('.ed pre'), band=$('.band'), bad=$('.band.bad'), svg=$('#dg'), vw=$('#vw'), nodesG=$('#nodes'), edgesG=$('#edges'), warn=$('#warn');
+const ed=$('.ed'), src=$('#src'), hl=$('.ed pre'), band=$('.band'), bad=$('.band.bad'), msg=$('.msg'), svg=$('#dg'), vw=$('#vw'), nodesG=$('#nodes'), edgesG=$('#edges'), warn=$('#warn');
 status.setAttribute('aria-live','polite');
-$('figcaption').innerHTML=`<b>This one is live.</b> Edit the DBML and the diagram redraws. <button id="more" type="button">Add a table</button><button id="reset" type="button">Reset</button>`;
+$('figcaption').innerHTML=`<b>Try it live:</b> edit the DBML to redraw the diagram! <button id="more" type="button">Add a table</button><button id="reset" type="button">Reset</button>`;
 
 // Colours: keywords, then settings inside [ ], then the type after a column name. Built in a try because of the lookbehind.
 let RE=null; try{ RE=new RegExp("(\\/\\/.*$)|('(?:[^'\\\\\\n]|\\\\.)*')|\\b(Table|Enum|Ref|TableGroup|indexes|checks|Note)\\b|\\b(primary key|pk|increment|unique|not null|ref|default|note|check|delete|update)\\b(?=[^\\[\\]\\n]*\\])|(?<=^[ \\t]+[\\w.\"]+[ \\t]+)(\\w+(?:\\([\\d, ]*\\))?)","gm") }catch(e){}
@@ -353,11 +354,12 @@ function update(){
   try{
     const m=E.parse(src.value); E.linkRefs(m); m.tables.forEach(measure); model=m; layout(); draw();
     const w=E.lint(m), n=m.tables.length, r=m.refs.length;
-    status.textContent=n+(n===1?' table, ':' tables, ')+r+(r===1?' relationship':' relationships'); status.classList.remove('err'); bad.style.opacity=0;
+    status.textContent=n+(n===1?' table, ':' tables, ')+r+(r===1?' relationship':' relationships'); status.classList.remove('err'); bad.style.opacity=0; msg.hidden=true;
     warn.innerHTML=w.slice(0,3).map(x=>'<li>Line '+x.line+': '+esc(x.msg)+'</li>').join('');
   }catch(e){
     if(quiet) return;                                // half-typed text from the Add a table button
     status.textContent=(e.line?'Line '+e.line+': ':'')+e.message; status.classList.add('err');
+    msg.textContent=status.textContent+'. The diagram shows the last version that worked.'; msg.hidden=false;   // said next to the code, where the reader is looking
     bad.style.cssText=e.line?`top:${TOP+(e.line-1)*LH}px;height:${LH}px;opacity:1`:'opacity:0';
   }
   mark();

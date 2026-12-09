@@ -95,7 +95,7 @@ function parse(src){
   const skipBlock=()=>{let d=0; do{const x=next(); if(!x) fail('Missing "}"'); if(x.type==='p'&&x.v==='{')d++; if(x.type==='p'&&x.v==='}')d--}while(d>0)};
 
   function settings(){
-    expectP('['); const out={refs:[],checks:[],full:{}};
+    expectP('['); const out={refs:[],checks:[],full:{},keys:[]};
     for(;;){
       skipNl(); const t=peek(); if(!t) fail('Missing "]"');
       if(isP(']')){p++; break}
@@ -110,7 +110,7 @@ function parse(src){
         if(x.type==='p'&&x.v===':'&&val===null&&depth===0){val=''; continue}
         if(val===null) key.push(x.v.toLowerCase()); else{vt.push(x); if(val==='') val=x.v}
       }
-      const k=key.join(' '); out[k]=val===null?true:val;
+      const k=key.join(' '); out[k]=val===null?true:val; out.keys.push({k,tok:t});
       if(vt.length) out.full[k]=vt.map(x=>x.v).join(' ');   // the whole value, for values of several words such as "set null"
       if(k==='check'&&vt.length) out.checks.push(out.full[k]);
       // default value as SQL text: 'text' stays a quoted string, `expr` and bare values (-1.5, true, null) pass through
@@ -121,7 +121,9 @@ function parse(src){
   function readType(colTok){
     let s='', prevW=false;
     while(peek()&&peek().type!=='nl'&&!isP('}')&&!(isP('[')&&!isP(']',1))){
-      const x=next(), w=x.type!=='p'&&x.type!=='rel'; if(w&&prevW)s+=' '; s+=x.v; prevW=w}
+      const x=next(), w=x.type!=='p'&&x.type!=='rel'; if(w&&prevW)s+=' '; s+=x.v; prevW=w;
+      // A type holds none of these. Without this check a slip such as  id int ref: > t.id  becomes part of the type name.
+      if(x.type==='rel'||(x.type==='p'&&'{:'.includes(x.v))) fail('Unexpected "'+x.v+'" after column "'+colTok.v+'". Settings such as ref go inside [ ] after the type',x)}
     if(!s) fail('Column "'+colTok.v+'" needs a type',colTok);
     return s;
   }
@@ -175,6 +177,9 @@ function parse(src){
         if(kw==='indexes') parseIndexes(t); else if(kw==='checks'&&isP('{')) parseChecks(t); else t.note=noteText();
         continue}
       const name=ident(), type=readType(c), s=isP('[')?settings():{refs:[],checks:[]};
+      // An unknown setting is an error. Ignoring it hides slips such as [ref > t.id], where the colon is missing.
+      (s.keys||[]).forEach(({k,tok})=>{ if(!/^(pk|primary key|not null|null|unique|increment|default|note|check)$/.test(k))
+        fail(k.startsWith('ref')?'Write a ref as [ref: > table.column]':'Unknown column setting "'+k+'"',tok) });
       t.cols.push({name,type,line:c.line,pk:!!(s.pk||s['primary key']),notNull:!!s['not null'],unique:!!s.unique,increment:!!s.increment,
         def:typeof s.defaultSQL==='string'?s.defaultSQL:null,note:typeof s.note==='string'?s.note:null,checks:s.checks});
       s.refs.forEach(r=>rawRefs.push({a:[key,name],op:r.op,b:r.to,line:r.line}));

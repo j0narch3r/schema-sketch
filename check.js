@@ -164,3 +164,7 @@ assert.deepStrictEqual((page.match(/https?:\/\/[^\s"'`)<]+/g) || []).filter(u =>
 for (const f of JSON.parse(fs.readFileSync(__dirname + "/app/sw.js", "utf8").match(/const FILES = (\[[\s\S]*?\]);/)[1])) assert.ok(fs.existsSync(__dirname + "/app/" + f), f);
 for (const m of page.matchAll(/(?:src="|url\()((?:vendor|sample_schemas)\/[^")]+)/g)) assert.ok(fs.existsSync(__dirname + "/app/" + m[1]), m[1]);
 console.log("ok");
+
+// Slips that used to parse with no error and silently drop a relationship.
+for (const [line, msg] of [["a int [ref > t.id]", /Write a ref as/], ["a int ref: > t.id", /go inside \[ \]/], ["a int [nul]", /Unknown column setting "nul"/]])
+  assert.throws(() => parse("Table t { id int [pk] }\nTable u {\n  " + line + "\n}"), msg);
