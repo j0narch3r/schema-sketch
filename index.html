@@ -51,6 +51,27 @@ body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);fo
   background:var(--danger);color:var(--surface);font:600 10px/16px var(--ui);text-align:center}
 #lintBtn.some{color:var(--danger)}
 .mline{height:1px;margin:6px 4px;background:var(--line)}
+/* Help dialog */
+#help{width:min(760px,calc(100vw - 32px));max-height:min(86vh,900px);padding:0;border:1px solid var(--line);border-radius:10px;
+  background:var(--surface);color:var(--ink);box-shadow:0 18px 50px rgba(0,0,0,.25);overflow:hidden}
+#help[open]{display:flex;flex-direction:column}
+#help::backdrop{background:rgba(10,15,25,.45)}
+#help header{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 20px;border-bottom:1px solid var(--line)}
+#help h2{margin:0;font-size:15px}
+#help nav{display:flex;gap:4px;flex:1}
+#help nav button{border-color:transparent;color:var(--muted);padding:4px 8px}
+.hbody{overflow:auto;padding:4px 20px 24px;font-size:13px;line-height:1.55}
+.hbody h3{font-size:14px;margin:22px 0 6px;padding-top:6px;border-top:1px solid var(--line)}
+.hbody h3:first-child{border-top:0;margin-top:10px}
+.hbody h4{font-size:13px;margin:18px 0 4px}
+.hbody p{margin:6px 0;max-width:68ch}
+.hbody code,.hbody kbd{font:12px var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.hbody kbd{border-bottom-width:2px}
+.ex{margin:8px 0;padding:10px 12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:auto;font:12.5px/1.5 var(--mono)}
+.ex code{background:none;border:0;padding:0;font:inherit}
+.keys{border-collapse:collapse;width:100%}
+.keys th,.keys td{text-align:left;vertical-align:top;padding:5px 0;border-bottom:1px solid var(--line);font-weight:400}
+.keys th{width:38%;padding-right:16px;white-space:nowrap}
 #status{color:var(--muted);font-size:12px;min-width:0}
 button,select,input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 10px;min-width:0}
 button{cursor:pointer}
@@ -146,12 +167,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   <span id="status" role="status"></span>
   <span class="grow"></span>
   <span class="find" id="findWrap">
-    <button id="findBtn" class="icon" type="button" aria-label="Find a table or column" title="Find a table or column"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+    <button id="findBtn" class="icon" type="button" aria-label="Find a table or column" title="Find a table or column (Cmd+K or Ctrl+K)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
     <input id="find" type="search" placeholder="Find table or column" aria-label="Find a table or column" autocomplete="off" role="combobox" aria-controls="findMenu" aria-expanded="false">
   </span>
   <div id="findMenu" class="menu" popover="manual" role="listbox" aria-label="Matches"></div>
   <button id="lintBtn" class="icon" type="button" popovertarget="lintMenu" aria-haspopup="menu" aria-label="Warnings" title="Warnings: likely design mistakes in this schema"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg><span id="lintN" hidden>0</span></button>
   <div id="lintMenu" class="menu wide" popover role="menu" aria-label="Warnings"></div>
+  <button id="helpBtn" class="icon" type="button" aria-label="Help" title="Help: supported DBML, keys and mouse actions"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button>
   <button id="theme" class="icon" type="button" aria-pressed="false" aria-label="Dark theme" title="Switch between the light and dark themes"></button>
 </div>
 <div class="work">
@@ -177,6 +199,135 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
     </div>
   </div>
 </div>
+
+<dialog id="help" aria-labelledby="helpTitle">
+  <!-- Help. Every <pre class="ex"> block is a complete schema, and check.js parses each one, so the examples cannot go out of date. -->
+  <header>
+    <h2 id="helpTitle">Help</h2>
+    <nav><button type="button" data-go="helpDbml">DBML</button><button type="button" data-go="helpTags">Tags</button><button type="button" data-go="helpKeys">Keys</button><button type="button" data-go="helpMouse">Mouse</button></nav>
+    <button id="helpClose" class="icon" type="button" aria-label="Close help"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </header>
+  <div class="hbody">
+    <h3 id="helpDbml">DBML that this app reads</h3>
+    <p>DBML is a small text language for database schemas. This app reads the parts of it that are shown here. A schema that uses other parts of DBML gives an error with a line number.</p>
+
+    <h4>Tables and columns</h4>
+    <p>A column is a name, a type and optional settings in square brackets. The settings are <code>pk</code>, <code>increment</code>, <code>unique</code>, <code>not null</code>, <code>default:</code>, <code>note:</code>, <code>check:</code> and <code>ref:</code>.</p>
+    <pre class="ex"><code>Table users {
+  id int [pk, increment]
+  email varchar(255) [unique, not null]
+  role varchar [default: 'member']
+  created_at timestamp [default: `now()`]
+  bio text [note: 'Shown on the profile page']
+}</code></pre>
+    <p>A default in single quotes is text. A default in backticks is an expression. A number, <code>true</code>, <code>false</code> or <code>null</code> needs no quotes.</p>
+
+    <h4>Table options</h4>
+    <p>A table can have a schema prefix, a short alias for use in refs, a header colour and a note.</p>
+    <pre class="ex"><code>Table shop.orders as O [headercolor: #3498db] {
+  id int [pk]
+  Note: 'One row per order'
+}</code></pre>
+
+    <h4>Relationships</h4>
+    <p>Write a ref inside a column or on a line of its own. The symbols are <code>&gt;</code> for many-to-one, <code>&lt;</code> for one-to-many, <code>-</code> for one-to-one and <code>&lt;&gt;</code> for many-to-many. A ref on a line of its own can set <code>delete:</code> and <code>update:</code> to <code>cascade</code>, <code>restrict</code>, <code>set null</code>, <code>set default</code> or <code>no action</code>.</p>
+    <pre class="ex"><code>Table authors {
+  id int [pk]
+}
+Table books {
+  id int [pk]
+  author_id int [ref: &gt; authors.id]
+  editor_id int
+}
+Ref: books.editor_id &gt; authors.id [delete: set null]</code></pre>
+    <p>A ref over several columns lists them in parentheses on both sides.</p>
+    <pre class="ex"><code>Table orders {
+  id int
+  region char(2)
+  indexes {
+    (id, region) [pk]
+  }
+}
+Table order_lines {
+  order_id int
+  region char(2)
+}
+Ref: order_lines.(order_id, region) &gt; orders.(id, region)</code></pre>
+
+    <h4>Indexes</h4>
+    <p>An index line is one column, several columns in parentheses, or an expression in backticks. The settings are <code>unique</code>, <code>pk</code>, <code>name:</code>, <code>type:</code> and <code>note:</code>.</p>
+    <pre class="ex"><code>Table members {
+  id int [pk]
+  team_id int
+  email varchar
+  left_at timestamp
+  indexes {
+    email
+    (team_id, email) [unique, name: 'one_email_per_team']
+    `lower(email)` [type: btree]
+    team_id [unique, note: 'where left_at is null']
+  }
+}</code></pre>
+    <p><strong>Partial indexes.</strong> DBML has no syntax for an index that covers only some rows. In this app, an index note that starts with <code>where</code> is the condition. The last line of the example is unique only for rows where <code>left_at</code> is null.</p>
+
+    <h4>Check constraints</h4>
+    <p>Write a check on one column with <code>check:</code>, or in a <code>checks</code> block for a rule over several columns. The expression goes in backticks.</p>
+    <pre class="ex"><code>Table payments {
+  id int [pk]
+  amount numeric [check: `amount &gt; 0`]
+  refunded numeric
+  checks {
+    `refunded &lt;= amount` [name: 'refund_le_amount']
+  }
+}</code></pre>
+
+    <h4>Enums</h4>
+    <p>An enum is a type with a fixed list of values. Use its name as a column type.</p>
+    <pre class="ex"><code>Enum order_status {
+  open
+  shipped
+  cancelled
+}
+Table shipments {
+  id int [pk]
+  status order_status
+}</code></pre>
+
+    <h4>Table groups</h4>
+    <p>A group draws a labelled region behind its tables. The colour is optional.</p>
+    <pre class="ex"><code>Table customers {
+  id int [pk]
+}
+Table invoices {
+  id int [pk]
+  customer_id int [ref: &gt; customers.id]
+}
+TableGroup billing [color: #e67e22] {
+  customers
+  invoices
+}</code></pre>
+
+    <h4>Comments and ignored blocks</h4>
+    <pre class="ex"><code>// A comment to the end of the line
+/* A comment
+   over several lines */
+Table notes {
+  id int [pk]
+}</code></pre>
+    <p>The app accepts <code>Project</code>, <code>TablePartial</code>, <code>records</code> and a top-level <code>Note</code>, and ignores them.</p>
+
+    <h3 id="helpTags">Tags in the diagram</h3>
+    <table class="keys"><tr><th>PK</th><td>Primary key.</td></tr><tr><th>FK</th><td>Foreign key. The tooltip shows the table and column that it references.</td></tr><tr><th>UQ</th><td>Unique.</td></tr><tr><th>UQ1, UQ2</th><td>Unique together. Columns with the same number form one unique set.</td></tr><tr><th>IX</th><td>Indexed, and not unique.</td></tr><tr><th>CK</th><td>Check constraint. The tooltip shows the expression.</td></tr><tr><th>NN</th><td>Not null.</td></tr><tr><th>*</th><td>After UQ or IX: a partial index. The tooltip shows the condition.</td></tr><tr><th>ⓘ</th><td>The table or column has a note. The tooltip shows it.</td></tr></table>
+    <p>The warning icon in the toolbar lists likely design mistakes: a table with no primary key and no unique column, a ref between columns of different types, a ref to a column that is not a primary key or unique, and a table with no relationships.</p>
+
+    <h3 id="helpKeys">Keys</h3>
+    <p>On Windows and Linux, use <kbd>Ctrl</kbd> where this list says <kbd>Cmd</kbd>.</p>
+    <table class="keys"><tr><th><kbd>Cmd</kbd> + <kbd>K</kbd></th><td>Open Find.</td></tr><tr><th><kbd>Tab</kbd></th><td>In the editor: indent the line, or every selected line.</td></tr><tr><th><kbd>Shift</kbd> + <kbd>Tab</kbd></th><td>In the editor: remove the indent.</td></tr><tr><th><kbd>Esc</kbd> then <kbd>Tab</kbd></th><td>Leave the editor with the keyboard.</td></tr><tr><th><kbd>{</kbd></th><td>Also writes the closing brace.</td></tr><tr><th><kbd>Enter</kbd></th><td>In the editor: keep the indent of the line. Between two braces: open an indented line.</td></tr><tr><th><kbd>Cmd</kbd> + <kbd>Z</kbd></th><td>Undo in the editor.</td></tr><tr><th><kbd>↑</kbd> <kbd>↓</kbd> <kbd>Enter</kbd></th><td>In Find: choose a match and go to it.</td></tr><tr><th><kbd>Esc</kbd></th><td>In Find: close the list, then close the box. In the name box: cancel.</td></tr><tr><th><kbd>←</kbd> <kbd>→</kbd></th><td>On the divider: make the editor narrower or wider.</td></tr></table>
+
+    <h3 id="helpMouse">Mouse</h3>
+    <table class="keys"><tr><th>Drag a table</th><td>Move it.</td></tr><tr><th>Drag a group region</th><td>Move every table of the group.</td></tr><tr><th>Drag the background</th><td>Pan. Scrolling also pans.</td></tr><tr><th>Pinch, or <kbd>Cmd</kbd> + scroll</th><td>Zoom.</td></tr><tr><th>Point at a table</th><td>Highlight its relationships.</td></tr><tr><th>Point at a column</th><td>Show its constraints and note.</td></tr><tr><th>Click a table</th><td>Go to its definition in the editor.</td></tr><tr><th>Double-click a table</th><td>Show only that table and its neighbours.</td></tr><tr><th>Double-click the background</th><td>Show all tables again.</td></tr><tr><th>Drag the divider</th><td>Resize the editor. A double-click resets it.</td></tr><tr><th>Click the error message</th><td>Go to the line of the syntax error.</td></tr></table>
+  </div>
+</dialog>
 
 <script src="vendor/dagre.min.js"></script>
 <script id="parser">
@@ -988,14 +1139,19 @@ try{
   $('code').classList.add('on');
 }catch(e){}                                            // an old browser without lookbehind keeps the plain text box
 const hlCode=$('hl').firstChild;
-function paint(){
-  if(!HLRE) return;
-  const v=src.value; let out='', last=0;
+// DBML text as HTML with a span around each coloured part. Used by the editor and by the examples in Help.
+function colourHTML(v){
+  if(!HLRE) return esc(v);
+  let out='', last=0;
   for(const m of v.matchAll(HLRE)){
     const g=m.groups, cls=g.c!=null?'c':g.s!=null?'s':g.k!=null?'k':g.a!=null?'a':'t';
     out+=esc(v.slice(last,m.index))+'<span class="h'+cls+'">'+esc(m[0])+'</span>'; last=m.index+m[0].length;
   }
-  hlCode.innerHTML=out+esc(v.slice(last))+'\n'+
+  return out+esc(v.slice(last));
+}
+function paint(){
+  if(!HLRE) return;
+  hlCode.innerHTML=colourHTML(src.value)+'\n'+
     (errLine?'<i class="eline" style="top:calc(14px + '+(errLine-1)*1.55+'em)"></i>':'')+   // a band behind the line of the syntax error
     (flashLine?'<i class="eline jline" style="top:calc(14px + '+(flashLine-1)*1.55+'em)"></i>':'');
   syncScroll();
@@ -1197,6 +1353,21 @@ function setTheme(dark,keep){
   $('theme').setAttribute('aria-label',dark?'Light theme':'Dark theme');
   if(keep) try{localStorage.setItem('theme',dark?'dark':'light')}catch(e){}
 }
+/* Help: a dialog. Its examples get the editor's syntax colours the first time it opens. */
+const help=$('help');
+$('helpBtn').onclick=()=>{
+  if(!help.dataset.done){ help.querySelectorAll('.ex code').forEach(c=>{c.innerHTML=colourHTML(c.textContent)}); help.dataset.done=1 }
+  help.showModal(); help.querySelector('.hbody').scrollTop=0;
+};
+$('helpClose').onclick=()=>help.close();
+help.addEventListener('click',e=>{
+  if(e.target===help) return help.close();                                  // a click on the dimmed area around the dialog
+  const b=e.target.closest('[data-go]'); if(b) $(b.dataset.go).scrollIntoView({block:'start'});
+});
+// Cmd+K (Ctrl+K on Windows and Linux) opens Find from anywhere.
+document.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='k'){ e.preventDefault(); if(help.open) help.close(); $('findBtn').click() }
+});
 $('theme').onclick=()=>setTheme(document.documentElement.dataset.theme!=='dark',true);
 try{ setTheme(localStorage.getItem('theme')==='dark') }catch(e){ setTheme(false) }
 new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});

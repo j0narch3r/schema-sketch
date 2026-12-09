@@ -13,7 +13,8 @@ This project is not affiliated with dbdiagram.io or Holistics.
 - Constraint tags after each column name: `PK`, `FK`, `UQ`, `NN` (not null), `IX` (indexed) and `CK` (check). A column or table with a note shows a small mark, and the note is in the tooltip. Columns that are unique together share a numbered tag such as `UQ1`. Hold the pointer over a tag to read what it means.
 - Hold the pointer over a table to highlight its relationships. Click a table to jump to its definition in the editor.
 - Double-click a table to show only that table and its neighbours. **Show all tables**, or a double-click on the background, brings the rest back.
-- A **Find** box, behind the magnifying glass in the toolbar, that jumps to a table or a column, in the editor and in the diagram. Type to see up to eight matches, then use the arrow keys and Enter, or click one.
+- A **Help** dialog, behind the **?** icon, with the supported DBML, the keys and the mouse actions.
+- A **Find** box, behind the magnifying glass in the toolbar or Cmd+K (Ctrl+K on Windows and Linux), that jumps to a table or a column, in the editor and in the diagram. Type to see up to eight matches, then use the arrow keys and Enter, or click one.
 - A **Warnings** list of likely design mistakes, behind the triangle icon in the toolbar. The icon shows the number of warnings. Click a warning to go to its line. The rules are:
   - a table has no primary key and no unique column
   - the two columns of a ref have different types
@@ -82,29 +83,11 @@ Import always adds a new diagram and never overwrites one. Import also accepts a
 
 ## Supported DBML
 
-| Element | Support |
-| --- | --- |
-| `Table` | Name, schema prefix, alias (`as`), `headercolor` |
-| Columns | Name, type, `pk` / `primary key`, `not null`, `unique`, `increment`, `default:`, inline `ref:` |
-| `checks` | A `checks { }` block in a table, with `name:`, and the `check:` column setting |
-| Notes | `Note:` in a table and `note:` on a table or a column. A top-level `Note` is ignored |
-| `TableGroup` | A list of tables, with an optional `[color: #hex]` |
-| `indexes` | Single and composite indexes, expressions in backticks, `unique`, `pk`, `name:`, `type:` |
-| `Ref` | Short form and block form, with `<`, `>`, `-`, `<>`. Composite refs such as `a.(x, y) > b.(x, y)`. The `delete:` and `update:` settings |
-| `Enum` | Drawn as a box that lists the values |
-| `Project`, `TablePartial`, `records` | Accepted and ignored |
+The reference is inside the app. Press the **?** icon in the toolbar to open Help. It lists the DBML that the app reads, with an example of each element, and the tags, keys and mouse actions.
 
-### Partial indexes
+The examples in Help are tested. `node check.js` parses every one, so Help cannot show syntax that the parser rejects.
 
-DBML has no syntax for a partial index, which is an index that applies only to rows that match a condition. This app uses the index note for it. A note that starts with `where` is the condition:
-
-```
-indexes {
-  (team_id, person_id) [unique, note: 'where ended_at is null']
-}
-```
-
-The file stays valid DBML. The diagram marks the tag with a star, such as `UQ1*`, and the tooltip shows the condition. The SQL export writes `CREATE UNIQUE INDEX ... WHERE ended_at is null`.
+The app reads a subset of DBML. The full language is described at the DBML documentation site. One convention is specific to this app: an index note that starts with `where` is the condition of a partial index, for example `(team_id, person_id) [unique, note: 'where ended_at is null']`.
 
 Known limits:
 
@@ -125,7 +108,7 @@ Run the parser test with Node:
 node check.js
 ```
 
-The test parses the sample schema and a harder schema, checks the line numbers of three syntax errors, checks the import reader and the SQL export, checks that every sample parses and that `samples.js` is up to date, and checks that the `app` script has no syntax error. It does not test the user interface.
+The test parses the sample schema and a harder schema, checks the line numbers of three syntax errors, checks the import reader and the SQL export, parses every example in the Help dialog, checks that every sample parses and that `samples.js` is up to date, and checks that the `app` script has no syntax error. It does not test the user interface.
 
 ## Status
 

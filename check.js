@@ -151,6 +151,12 @@ const lineOf =s => { try { parse(s); } catch (e) { return e.line; } };
 assert.strictEqual(lineOf("Table a {\n id\n}"), 2);
 assert.strictEqual(lineOf("Table a { id int }\nRef: a.id > b.id"), 2);
 assert.strictEqual(lineOf("Tabel a {}"), 1);
+// Help: every example in the Help dialog is a complete schema that the parser accepts.
+const unesc = t => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const examples = [...h.matchAll(/<pre class="ex"><code>([\s\S]*?)<\/code><\/pre>/g)].map(m => unesc(m[1]));
+assert.ok(examples.length >= 9, "Help examples found: " + examples.length);
+for (const e of examples) { let n = 0; try { n = parse(e).tables.length; } catch (err) { assert.fail("Help example does not parse (line " + err.line + ": " + err.message + ")\n" + e); } assert.ok(n > 0, e); toSQL(parse(e)); lint(parse(e)); }
+
 // The page must work offline: every file it loads is local and present.
 const page = fs.readFileSync(__dirname + "/index.html", "utf8");
 assert.deepStrictEqual((page.match(/https?:\/\/[^\s"'`)<]+/g) || []).filter(u => !u.includes("www.w3.org")), []);
