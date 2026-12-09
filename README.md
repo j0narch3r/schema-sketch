@@ -31,9 +31,11 @@ This project is not affiliated with dbdiagram.io or Holistics.
 
 ## Run it
 
-**In a browser.** Open `index.html`. Keep the `vendor` and `sample_schemas` folders next to it, because the page loads files from both. It needs no network connection. Diagrams autosave to the storage of that browser, so they stay on that browser and that computer.
+**Hosted.** The repository is laid out for GitHub Pages. `index.html` at the root is the product page, and the app is in `app/`. On a hosted copy the app can be installed from Chrome or Edge as a desktop app, and a service worker (`app/sw.js`) makes it load with no connection after the first visit.
 
-**As a Claude artifact.** Give `index.html`, the `vendor` folder and `sample_schemas/samples.js` to Claude and ask it to publish them as an artifact with the `db`, `user` and `downloads` capabilities. Diagrams autosave to storage that is private to each signed-in viewer of that artifact.
+**From disk.** Open `app/index.html`. Keep the `vendor` and `sample_schemas` folders next to it, because the page loads files from both. It needs no network connection. Diagrams autosave to the storage of that browser, so they stay on that browser and that computer.
+
+**As a Claude artifact.** Give `app/index.html`, the `app/vendor` folder and `app/sample_schemas/samples.js` to Claude and ask it to publish them as an artifact with the `db`, `user` and `downloads` capabilities. Diagrams autosave to storage that is private to each signed-in viewer of that artifact.
 
 Both modes have the same controls. The **Schemas** menu opens a schema. The **File** menu holds New, Import, the four kinds of export, and Delete.
 
@@ -62,13 +64,13 @@ The diagram list has two groups, **My schemas** and **Samples**.
 
 When you change a sample, the app saves your version as a new entry under My schemas. The sample stays as it was.
 
-To add a sample of your own, export a diagram, put the `.json` file in `sample_schemas`, and run:
+To add a sample of your own, export a diagram, put the `.json` file in `app/sample_schemas`, and run:
 
 ```sh
-node sample_schemas/build.js
+node app/sample_schemas/build.js
 ```
 
-This command rebuilds `sample_schemas/samples.js`, which is the file the page loads. A page opened from disk cannot read `.json` files directly, so the samples must reach it as a script.
+This command rebuilds `app/sample_schemas/samples.js`, which is the file the page loads. A page opened from disk cannot read `.json` files directly, so the samples must reach it as a script.
 
 The Claude artifact shows the Samples group only if `sample_schemas/samples.js` is published with the page.
 
@@ -97,7 +99,7 @@ Known limits:
 
 ## Development
 
-The app is in `index.html`, in two script blocks:
+The app is in `app/index.html`, in two script blocks:
 
 - `parser` holds the tokenizer, the DBML parser, the import reader and the sample schema.
 - `app` holds drawing, layout, pointer handling, saving and export.
@@ -120,8 +122,8 @@ This is an early version. Planned next steps:
 
 The `vendor` folder holds files from other projects, each with its own license:
 
-- `dagre.min.js` is dagre 0.8.5, under the MIT license (`vendor/dagre.LICENSE`).
-- `fonts/` holds IBM Plex Sans and IBM Plex Mono, Latin characters only, under the SIL Open Font License 1.1 (`vendor/fonts/OFL.txt`).
+- `dagre.min.js` is dagre 0.8.5, under the MIT license (`app/vendor/dagre.LICENSE`).
+- `fonts/` holds IBM Plex Sans and IBM Plex Mono, Latin characters only, under the SIL Open Font License 1.1 (`app/vendor/fonts/OFL.txt`).
 
 ## License
 

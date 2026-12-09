@@ -1,7 +1,7 @@
 // Run with: node check.js
 // Checks the DBML parser on good and bad input, and that the app script has no syntax error.
 const assert = require("assert");
-const h = require("fs").readFileSync(__dirname + "/index.html", "utf8");
+const h = require("fs").readFileSync(__dirname + "/app/index.html", "utf8");
 const g = id => h.match(new RegExp('<script id="' + id + '">([\\s\\S]*?)</script>'))[1];
 new Function(g("app")); // syntax check only
 const { parse, SAMPLE, readImport, toSQL, lint } = new Function(g("parser") + ";return {parse,SAMPLE,readImport,toSQL,lint}")();
@@ -140,7 +140,7 @@ assert.deepStrictEqual(warnings, [
 assert.deepStrictEqual(lint(parse("Table a { id serial [pk] }\nTable b { a_id integer [ref: > a.id]\n n int\n indexes { (a_id, n) [unique] } }")), []);
 
 // Samples: the bundle that index.html loads matches the .json files, and every sample parses.
-const fs = require("fs"), dir = __dirname + "/sample_schemas/";
+const fs = require("fs"), dir = __dirname + "/app/sample_schemas/";
 require("child_process").execFileSync(process.execPath, [dir + "build.js", "--check"], { stdio: "inherit" });
 for (const f of fs.readdirSync(dir).filter(f => f.endsWith(".json"))) {
   const d = readImport(fs.readFileSync(dir + f, "utf8"), f);
@@ -158,7 +158,9 @@ assert.ok(examples.length >= 9, "Help examples found: " + examples.length);
 for (const e of examples) { let n = 0; try { n = parse(e).tables.length; } catch (err) { assert.fail("Help example does not parse (line " + err.line + ": " + err.message + ")\n" + e); } assert.ok(n > 0, e); toSQL(parse(e)); lint(parse(e)); }
 
 // The page must work offline: every file it loads is local and present.
-const page = fs.readFileSync(__dirname + "/index.html", "utf8");
+const page = fs.readFileSync(__dirname + "/app/index.html", "utf8");
 assert.deepStrictEqual((page.match(/https?:\/\/[^\s"'`)<]+/g) || []).filter(u => !u.includes("www.w3.org")), []);
-for (const m of page.matchAll(/(?:src="|url\()((?:vendor|sample_schemas)\/[^")]+)/g)) assert.ok(fs.existsSync(__dirname + "/" + m[1]), m[1]);
+// Every file the service worker caches must exist, or its install fails and offline loading stops working.
+for (const f of JSON.parse(fs.readFileSync(__dirname + "/app/sw.js", "utf8").match(/const FILES = (\[[\s\S]*?\]);/)[1])) assert.ok(fs.existsSync(__dirname + "/app/" + f), f);
+for (const m of page.matchAll(/(?:src="|url\()((?:vendor|sample_schemas)\/[^")]+)/g)) assert.ok(fs.existsSync(__dirname + "/app/" + m[1]), m[1]);
 console.log("ok");
