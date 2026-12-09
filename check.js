@@ -4,7 +4,7 @@ const assert = require("assert");
 const h = require("fs").readFileSync(__dirname + "/index.html", "utf8");
 const g = id => h.match(new RegExp('<script id="' + id + '">([\\s\\S]*?)</script>'))[1];
 new Function(g("app")); // syntax check only
-const { parse, SAMPLE, readImport, toSQL } = new Function(g("parser") + ";return {parse,SAMPLE,readImport,toSQL}")();
+const { parse, SAMPLE, readImport, toSQL, lint } = new Function(g("parser") + ";return {parse,SAMPLE,readImport,toSQL,lint}")();
 
 // Import: an export file keeps valid positions and drops bad ones; plain text is DBML; other JSON is refused.
 assert.deepStrictEqual(
@@ -76,7 +76,68 @@ for (const line of [
   "-- Many-to-many between",
 ]) assert.ok(sql.includes(line), "SQL is missing: " + line + "\n" + sql);
 assert.strictEqual(x.tables[1].cols[0].type, "decimal(10,2)");
-assert.deepStrictEqual(x.refs, [{ a: { t: "o", c: 0 }, b: { t: "U s", c: 0 }, op: "<>" }]);
+assert.deepStrictEqual(x.refs, [{ a: { t: "o", c: 0, cs: [0] }, b: { t: "U s", c: 0, cs: [0] }, op: "<>", line: 9, del: null, upd: null }]);
+assert.strictEqual(x.tables[0].note, "hi");
+assert.strictEqual(x.tables[0].cols[0].note, "a, b");
+
+// Checks, notes, composite refs, ref actions and table groups: parsed, and written to SQL.
+const y = parse(`Table orders [note: 'One row per order'] {
+  id int [pk]
+  region char(2) [pk]
+  total numeric [not null, check: \`total >= 0\`, note: 'It\\'s in cents']
+  paid numeric
+  checks {
+    \`paid <= total\` [name: 'paid_le_total']
+  }
+}
+Table lines {
+  order_id int
+  region char(2)
+  Note { 'Order lines' }
+}
+Ref: lines.(order_id, region) > orders.(id, region) [delete: cascade, update: no action]
+TableGroup sales [color: #3498db] {
+  orders
+  lines
+}`);
+assert.deepStrictEqual(y.tables[0].cols[2].checks, ["total >= 0"]);
+assert.strictEqual(y.tables[0].cols[2].note, "It's in cents");
+assert.deepStrictEqual(y.tables[0].checks, [{ expr: "paid <= total", name: "paid_le_total" }]);
+assert.deepStrictEqual([y.tables[0].note, y.tables[1].note], ["One row per order", "Order lines"]);
+assert.deepStrictEqual(y.refs[0], { a: { t: "lines", c: 0, cs: [0, 1] }, b: { t: "orders", c: 0, cs: [0, 1] }, op: ">", line: 15, del: "cascade", upd: "no action" });
+assert.deepStrictEqual(y.groups, [{ name: "sales", color: "#3498db", line: 16, tables: ["orders", "lines"] }]);
+const ysql = toSQL(y);
+for (const line of [
+  '  "total" numeric NOT NULL CHECK (total >= 0),',
+  '  CONSTRAINT "paid_le_total" CHECK (paid <= total)',
+  `COMMENT ON TABLE "orders" IS 'One row per order';`,
+  `COMMENT ON COLUMN "orders"."total" IS 'It''s in cents';`,
+  'ALTER TABLE "lines" ADD FOREIGN KEY ("order_id", "region") REFERENCES "orders" ("id", "region") ON DELETE CASCADE ON UPDATE NO ACTION;',
+]) assert.ok(ysql.includes(line), "SQL is missing: " + line + "\n" + ysql);
+assert.throws(() => parse("Table a { x int\n y int }\nTable b { x int }\nRef: a.(x, y) > b.x"), /same number of columns/);
+assert.throws(() => parse("Table a { x int }\nTableGroup g { nope }"), /does not exist/);
+
+// Model checks: each rule fires once on a schema built to break it, and a clean schema gives no warnings.
+const warnings = lint(parse(`Table users {
+  id int [pk]
+  code varchar
+}
+Table posts {
+  id bigint [pk]
+  user_id varchar
+  user_code varchar
+  indexes { user_code }
+}
+Table logs { msg text }
+Ref: posts.user_id > users.id
+Ref: posts.user_code > users.code`)).map(w => w.line + " " + w.msg);
+assert.deepStrictEqual(warnings, [
+  "11 Table logs has no primary key and no unique column, so two rows can be identical.",
+  "11 Table logs has no relationships.",
+  "12 Type mismatch: posts.user_id is varchar, but users.id is int.",
+  "13 users.code is the target of a ref but is not a primary key or unique. A database rejects that foreign key.",
+]);
+assert.deepStrictEqual(lint(parse("Table a { id serial [pk] }\nTable b { a_id integer [ref: > a.id]\n n int\n indexes { (a_id, n) [unique] } }")), []);
 
 // Samples: the bundle that index.html loads matches the .json files, and every sample parses.
 const fs = require("fs"), dir = __dirname + "/sample_schemas/";

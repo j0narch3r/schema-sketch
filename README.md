@@ -10,14 +10,23 @@ This project is not affiliated with dbdiagram.io or Holistics.
 - Drag tables to move them. Drag the background or scroll to pan. Pinch or Ctrl/Cmd-scroll to zoom.
 - Auto-arrange and Fit buttons.
 - Relationship lines connect the exact columns and are labelled `1` and `*` at each end.
-- Constraint tags after each column name: `PK`, `UQ`, `NN` (not null) and `IX` (indexed). Columns that are unique together share a numbered tag such as `UQ1`. Hold the pointer over a tag to read what it means.
+- Constraint tags after each column name: `PK`, `FK`, `UQ`, `NN` (not null), `IX` (indexed) and `CK` (check). A column or table with a note shows a small mark, and the note is in the tooltip. Columns that are unique together share a numbered tag such as `UQ1`. Hold the pointer over a tag to read what it means.
 - Hold the pointer over a table to highlight its relationships. Click a table to jump to its definition in the editor.
+- Double-click a table to show only that table and its neighbours. **Show all tables**, or a double-click on the background, brings the rest back.
+- A **Find** box that jumps to a table or a column, in the editor and in the diagram.
+- A **Warnings** list of likely design mistakes. Click a warning to go to its line. The rules are:
+  - a table has no primary key and no unique column
+  - the two columns of a ref have different types
+  - the target of a ref is not a primary key or unique
+  - a table has no relationships
+- `TableGroup` draws a labelled region behind its tables. Drag the region to move all of its tables together.
+- A syntax error marks its line in the editor. Click the error message to go to the line.
 - Export as a schema file, PostgreSQL statements, an SVG image or a PNG image.
 - Save schemas as files in a folder that you choose (Chrome and Edge).
 - An editor with syntax colours. The Tab key indents, and Shift+Tab removes the indent. Press Escape and then Tab to leave the editor with the keyboard. Typing `{` also writes the closing `}`, and Enter between the two opens an indented line. Enter keeps the indent of the current line.
 - A divider between the editor and the diagram that you can drag. Double-click it to reset the width.
 - No network connection needed. The fonts and the layout library are files in the `vendor` folder.
-- Light and dark themes that follow the system setting.
+- Light and dark themes. Light is the default, and the **Dark** button switches. The choice is remembered.
 
 ## Run it
 
@@ -41,7 +50,7 @@ In Chrome and Edge you can save to a folder instead. Open the **Schemas** menu a
 
 ## SQL export
 
-**Export > SQL for PostgreSQL** writes `CREATE TYPE`, `CREATE TABLE`, `CREATE INDEX` and `ALTER TABLE ... ADD FOREIGN KEY` statements. Column types and default expressions pass through as you wrote them, so write PostgreSQL types in the DBML. A many-to-many ref (`<>`) becomes a comment, because it needs a join table.
+**Export > SQL for PostgreSQL** writes `CREATE TYPE`, `CREATE TABLE`, `CREATE INDEX`, `ALTER TABLE ... ADD FOREIGN KEY` and `COMMENT ON` statements. Check constraints, composite foreign keys, and the `delete:` and `update:` settings of a ref are included. Column types and default expressions pass through as you wrote them, so write PostgreSQL types in the DBML. A many-to-many ref (`<>`) becomes a comment, because it needs a join table.
 
 ## Sample schemas
 
@@ -77,10 +86,13 @@ Import always adds a new diagram and never overwrites one. Import also accepts a
 | --- | --- |
 | `Table` | Name, schema prefix, alias (`as`), `headercolor` |
 | Columns | Name, type, `pk` / `primary key`, `not null`, `unique`, `increment`, `default:`, inline `ref:` |
+| `checks` | A `checks { }` block in a table, with `name:`, and the `check:` column setting |
+| Notes | `Note:` in a table and `note:` on a table or a column. A top-level `Note` is ignored |
+| `TableGroup` | A list of tables, with an optional `[color: #hex]` |
 | `indexes` | Single and composite indexes, expressions in backticks, `unique`, `pk`, `name:`, `type:` |
-| `Ref` | Short form and block form, with `<`, `>`, `-`, `<>` |
+| `Ref` | Short form and block form, with `<`, `>`, `-`, `<>`. Composite refs such as `a.(x, y) > b.(x, y)`. The `delete:` and `update:` settings |
 | `Enum` | Drawn as a box that lists the values |
-| `Project`, `TableGroup`, `Note`, `checks`, `records` | Accepted and ignored |
+| `Project`, `TablePartial`, `records` | Accepted and ignored |
 
 ### Partial indexes
 
@@ -96,7 +108,7 @@ The file stays valid DBML. The diagram marks the tag with a star, such as `UQ1*`
 
 Known limits:
 
-- A composite ref such as `a.(x, y)` draws a line to the first column only.
+- Auto-arrange does not keep other tables out of a `TableGroup` region.
 - There is no SQL import.
 - The syntax colours come from pattern matching, so a column named `ref` or `table` is coloured as a keyword.
 
